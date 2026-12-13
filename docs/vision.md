@@ -30,7 +30,8 @@ The Forge of Rivendell crafts and reforges legendary arms, armor, and artifacts 
 
 1. **Identity (`identity`, Go — Slice 1):** Authentication (Argon2id), short-lived Ed25519 Access JWTs + JWKS, revocable DB-backed Refresh Tokens, RBAC roles, and identity lifecycle events.
 2. **Smiths / Workforce (`smiths`, Rust — Slice 2):** Forge worker roster, specialties, ranks, and availability; auto-provisioned and deactivated via Identity NATS events and enriched via REST API.
-3. **Commissions *(Planned — Slice 3+)*:** Patron order intake, skill/material coordination, and lifecycle tracking.
-4. **Materials (`materials`, Swift — *Planned*):** Scarce raw-material ledger and atomic stock reservations (exposing internal gRPC per ADR 0008 + lightweight REST).
-5. **Workshop *(Planned)*:** Furnace/smith scheduling and forging stage state machine.
-6. **Lorekeeper *(Planned AI Service)*:** AI-powered schematic search (`pgvector`) and commission/forging advisor.
+3. **Materials (`materials`, Swift — Slice 3):** Scarce raw-material ledger and atomic stock reservations (exposing internal gRPC per ADR 0008 + REST).
+4. **Commissions *(Planned — Slice 5)*:** Patron order intake, material reservation (gRPC to `materials`), smith coordination, and lifecycle tracking.
+5. **Treasury / Billing (`treasury` — *Planned — Slice 6*):** Commercial payment collection for commissions — invoices, deposits, final settlements, refunds, and revenue ledger (we are a for-profit forge!).
+6. **Workshop *(Planned)*:** Furnace/smith scheduling and forging stage state machine.
+7. **Lorekeeper *(Planned AI Service — Slice 7)*:** AI-powered schematic search (`pgvector`) and commission/forging advisor.

@@ -24,7 +24,7 @@ flowchart LR
 | Area | Decision | Reference |
 | --- | --- | --- |
 | **Repo topology** | Polyrepo (`rivendell-forge-docs` + 1 repo per service) | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md) |
-| **Languages** | Go (`identity`), Rust (`smiths`), Swift (planned for `materials`) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) |
+| **Languages** | **Go, Rust, and Swift** for backend services (`identity` in Go, `smiths` in Rust, `materials` in Swift; future backend services stick to these three) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0010](../docs/adr/0010-swift-service-stack-and-testing.md) |
 | **Message broker** | NATS JetStream (non-JVM) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md) |
 | **Async contracts** | Protobuf via Buf in `proto/`, local `buf generate` per service | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md) |
 | **HTTP & Internal RPC** | REST/JSON + OpenAPI (`openapi/`) for external APIs; gRPC + Protobuf (`proto/`) for shallow internal sync RPC (starting with `materials` in Swift) | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) |
@@ -84,9 +84,12 @@ Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) (zero 
 - [ ] **Slice 4.4 — `rivendell-forge-smiths` (Rust):** Add `cargo-llvm-cov` (`make coverage`), flatten `consumer.rs`, split `outbox.rs`, tidy services (plus JWKS refresh-on-mismatch), and expand Rust unit tests
 
 ### Slice 5 — Commissions Service (`commissions`)
-- [ ] Add **Commissions** domain service calling `materials` synchronously over internal gRPC (`:9093`) for atomic material reservations, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`
+- [ ] Add **Commissions** domain service (Go, Rust, or Swift) calling `materials` synchronously over internal gRPC (`:9093`) for atomic material reservations, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`
 
-### Slice 6 — AI Inside the Forge (`lorekeeper`)
+### Slice 6 — Treasury / Billing Service (`treasury`)
+- [ ] Add **Treasury / Billing** domain service (Go, Rust, or Swift) to collect money for commissions: pricing/invoices, deposits & final payments, refunds/voids, payment ledger, NATS integration with `commissions` (e.g. `CommissionQuoted` → `PaymentCollected` / `DepositPaid`), and Billing views in `rivendell-forge-web`
+
+### Slice 7 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ### Deferred / Optional — Distributed Tracing
