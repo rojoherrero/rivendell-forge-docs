@@ -6,17 +6,17 @@
 
 ```mermaid
 flowchart LR
-    Client["Client / curl / Future UI"] -->|"REST/JSON"| Identity["Identity Service (Go)\nSlice 1"]
-    Client -->|"REST/JSON + Bearer JWT"| Smiths["Smiths Service (Rust)\nSlice 2"]
+    Client["Client / Bruno / Future UI"] -->|"REST/JSON"| Identity["Identity Service (Go - Slice 1)"]
+    Client -->|"REST/JSON + Bearer JWT"| Smiths["Smiths Service (Rust - Slice 2)"]
 
-    Identity -->|"identity_user"| PG_ID[("Postgres\nschema: identity")]
-    Smiths -->|"smiths_user"| PG_SM[("Postgres\nschema: smiths")]
+    Identity -->|"identity_user"| PG_ID[("Postgres (schema: identity)")]
+    Smiths -->|"smiths_user"| PG_SM[("Postgres (schema: smiths)")]
 
-    Smiths -. "Fetch & cache JWKS\n(/.well-known/jwks.json)" .-> Identity
+    Smiths -. "Fetch & cache JWKS (/.well-known/jwks.json)" .-> Identity
 
-    Identity -- "Protobuf (Buf)\nIdentityCreated / RolesUpdated / Deactivated" --> NATS["NATS JetStream"]
-    NATS -- "Durable Consumer\n+ processed_events idempotency" --> Smiths
-    Smiths -- "Protobuf (Buf)\nSmithProvisioned / AvailabilityChanged" --> NATS
+    Identity -- "Protobuf (Buf): IdentityCreated / RolesUpdated / Deactivated" --> NATS["NATS JetStream"]
+    NATS -- "Durable Consumer + processed_events idempotency" --> Smiths
+    Smiths -- "Protobuf (Buf): SmithProvisioned / AvailabilityChanged" --> NATS
 ```
 
 ### Summary of Locked Decisions

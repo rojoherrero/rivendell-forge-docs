@@ -2,12 +2,17 @@
 
 Git-friendly, offline API collections for **The Forge of Rivendell** using [Bruno](https://www.usebruno.com/).
 
-## 1. Open the Collection in Bruno
+## 1. Open the Collection in Bruno (Desktop or VS Code)
 
-1. Launch **Bruno**.
-2. Click **Open Collection** (not Import—these are native `.bru` files!).
-3. Select `/home/serohe/repos/rivendell-project/rivendell-forge-docs/bruno/identity-v1`.
-4. In the top-right environment dropdown, select **`local`** (`environments/local.bru`).
+**In VS Code (recommended if using VS Code):**
+1. Install the **Bruno** VS Code extension.
+2. Open the parent `rivendell-project/` folder (or `rivendell-forge-docs/`) in VS Code.
+3. Open any `.bru` file under `bruno/identity-v1/`, select the **`local`** environment, and click **Send** directly inside your editor.
+
+**In the Bruno desktop app:**
+1. Launch **Bruno** and click **Open Collection** (not Import—these are native `.bru` files).
+2. Select `rivendell-forge-docs/bruno/identity-v1`.
+3. In the top-right environment dropdown, select **`local`** (`environments/local.bru`).
 
 ## 2. Start Local Infrastructure
 
