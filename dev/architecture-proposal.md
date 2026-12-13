@@ -24,10 +24,10 @@ flowchart LR
 | Area | Decision | Reference |
 | --- | --- | --- |
 | **Repo topology** | Polyrepo (`rivendell-forge-docs` + 1 repo per service) | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md) |
-| **Languages** | Go (`identity`), Rust (`smiths`), Swift (planned for `treasury`) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) |
+| **Languages** | Go (`identity`), Rust (`smiths`), Swift (planned for `materials`) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) |
 | **Message broker** | NATS JetStream (non-JVM) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md) |
 | **Async contracts** | Protobuf via Buf in `proto/`, local `buf generate` per service | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md) |
-| **HTTP & Internal RPC** | REST/JSON + OpenAPI (`openapi/`) for external APIs; gRPC + Protobuf (`proto/`) for shallow internal sync RPC (starting with `treasury` in Swift) | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) |
+| **HTTP & Internal RPC** | REST/JSON + OpenAPI (`openapi/`) for external APIs; gRPC + Protobuf (`proto/`) for shallow internal sync RPC (starting with `materials` in Swift) | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) |
 | **Database & Infra** | Shared Compose in `infra/`; single Postgres with 1 schema + 1 DB role per service | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **AuthN / AuthZ** | Ed25519 Access JWT + JWKS + DB-backed revocable Refresh Tokens + RBAC (`steward`, `master_smith`, `smith`, `patron`) | [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md) |
 | **Reliability** | JetStream durable acks + `processed_events` idempotency + Transactional Outbox (`outbox_events` + `FOR UPDATE SKIP LOCKED` relay) + `FORGE_DLQ` dead-letter stream (`max_deliver` + poison-pill routing) | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
@@ -73,10 +73,10 @@ flowchart LR
 ### Slice 3 — Forge UI, Gateway & Next Domain Service
 - [x] Add API Gateway / reverse proxy (`infra/caddy/Caddyfile` on `:8080`, single origin, zero CORS hacks) + Forge Web UI (`rivendell-forge-web` with OpenAPI codegen, role-aware views, and Dark Elven Twilight Forge UI)
 - [x] Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP → structured JSON logs → NATS `EventMetadata`
-- [ ] Add next domain service (**Commissions** or **Treasury** in Swift with internal gRPC per ADR 0008)
+- [ ] Add next domain service (**Materials** in Swift with internal gRPC per ADR 0008, followed by **Commissions**)
 
 ### Slice 4 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ### Deferred / Optional — Distributed Tracing
-- [ ] *(After ~2 more services are added, e.g., `commissions` & `treasury`)* Add OpenTelemetry distributed tracing across Go, Rust, Swift, and NATS behind an opt-in `compose.yml` `--profile observability` flag
+- [ ] *(After ~2 more services are added, e.g., `materials` & `commissions`)* Add OpenTelemetry distributed tracing across Go, Rust, Swift, and NATS behind an opt-in `compose.yml` `--profile observability` flag

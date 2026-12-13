@@ -63,7 +63,7 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 
 ### Adjustments for Slice 3 (Gateway, Web UI & Next Domain Service)
 - Keep `X-Request-Id` / `correlation_id` propagation consistent from the API Gateway all the way through HTTP/gRPC headers, JSONL logs, and `outbox_events.correlation_id`.
-- Before writing the first Swift service (`treasury`), lock a concise Swift Baseline ADR (matching ADR 0006/0007) covering Hummingbird/Vapor, `grpc-swift-2`, Postgres migrations, `LOG_DIR` daily JSONL logging, and static `musl` OCI builds.
+- Before writing the first Swift service (`materials`), lock a concise Swift Baseline ADR (matching ADR 0006/0007) covering Hummingbird/Vapor, `grpc-swift-2`, Postgres migrations, `LOG_DIR` daily JSONL logging, and static `musl` OCI builds.
 
 ---
 

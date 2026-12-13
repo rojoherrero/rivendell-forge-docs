@@ -12,7 +12,7 @@
 ## 2. Non-Goals
 
 - Custom BFF cookie translation or Valkey rate limiting (kept out of the Caddy proxy so gateway remains 100% swappable).
-- Commissions, Treasury, Workshop, or Lorekeeper screens (future slices).
+- Commissions, Materials, Workshop, or Lorekeeper screens (future slices).
 - Playwright browser E2E suite (Vitest + React Testing Library + live Compose smoke check suffice for Slice 3).
 
 ## 3. Backend Prerequisite — `GET /v1/identities` (`rivendell-forge-identity`)

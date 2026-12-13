@@ -19,7 +19,7 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
 - [ADR 0005](../docs/adr/0005-service-internal-architecture.md) — Pragmatic Hexagonal Architecture (Ports & Adapters) + `UnitOfWork` port (closure-based `WithinTx` in Go; scoped `TxScope` handle in Rust).
 - [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) — Go baseline (`net/http`, `log/slog`, `pgx/v5`, `sqlc`, embedded `goose` migrations), fast in-memory unit tests + `//go:build integration` Compose tests (Testcontainers tracked for Slice 2.5).
 - [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md) — Rust baseline (`tokio`, `axum`, `tower-http`, `tracing` JSON, `sqlx` runtime queries + embedded `sqlx::migrate!` with `rustls`, `async-nats` + `prost` via `buf generate`, `reqwest` `rustls` for JWKS caching, `thiserror`/`anyhow`, unit fakes + `#[ignore]` integration tests, `rust:alpine` `musl` → `distroless/static-debian12:nonroot`).
-- [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) — Three-protocol boundary: REST/JSON external, NATS JetStream Protobuf default async, gRPC Protobuf (`proto/forge/<domain>/v1/service.proto`) for shallow internal sync RPC (`grpc-go`, `tonic`, `grpc-swift-2`), designating **`treasury`** as a planned **Swift** service.
+- [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) — Three-protocol boundary: REST/JSON external, NATS JetStream Protobuf default async, gRPC Protobuf (`proto/forge/<domain>/v1/service.proto`) for shallow internal sync RPC (`grpc-go`, `tonic`, `grpc-swift-2`), designating **`materials`** as a planned **Swift** service.
 
 ### Deliverables Completed & Verified
 - **Contracts & Specs:**
@@ -84,5 +84,5 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - Verified `make typecheck`, `make lint`, `make test` (3/3 Vitest + RTL tests), `make build`, multi-stage `Containerfile` (`node:22-alpine` → `caddy:2-alpine`), and live E2E smoke test on `http://localhost:8080` (including daily JSONL logs in `infra/logs/`).
 
 ### Next Up — Slice 3 (Part 2: Next Domain Service)
-1. Lock a Swift Baseline ADR and implement **`treasury`** (Swift + internal gRPC per [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md)) or **`commissions`**, then plug its OpenAPI surface into Caddy + `rivendell-forge-web`.
+1. Lock a Swift Baseline ADR and implement **`materials`** (Swift + internal gRPC per [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md)), then **`commissions`**, plugging their OpenAPI surfaces into Caddy + `rivendell-forge-web`.
 2. *(Optional polish)* Pin a dev `JWT_SIGNING_PRIVATE_KEY` in `compose.yml` (or auto-refresh JWKS on signature mismatch in `smiths`) so restarting `identity` alone never invalidates `smiths`'s cached key.

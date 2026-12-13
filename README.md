@@ -31,4 +31,4 @@ Each microservice lives in its own sibling repository under `rivendell-project/`
 
 1. **[`rivendell-forge-identity`](https://github.com/rojoherrero/rivendell-forge-identity)** *(Slice 1 — Go, Complete)*: Authentication, Ed25519 JWT + JWKS, revocable refresh tokens, RBAC roles, identity lifecycle events.
 2. **[`rivendell-forge-smiths`](https://github.com/rojoherrero/rivendell-forge-smiths)** *(Slice 2 — Rust, Complete)*: Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation.
-3. *Future services*: `commissions`, `treasury` *(Swift + internal gRPC)*, `workshop`, `lorekeeper` (AI).
+3. *Future services*: `commissions`, `materials` *(Swift + internal gRPC)*, `workshop`, `lorekeeper` (AI).

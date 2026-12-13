@@ -5,7 +5,7 @@
 
 ## Context
 
-With `rivendell-forge-identity` (Go) and `rivendell-forge-smiths` (Rust) running end-to-end with Transactional Outbox and `FORGE_DLQ`, we are ready for Slice 3: a browser-based Forge Web UI behind a single-origin gateway. We want a lean, contract-driven frontend that mirrors our backend standards (polyrepo isolation, OpenAPI codegen, zero host toolchain clutter, and swappable infrastructure) while staying fun to evolve across future domain services (`commissions`, `treasury`, `workshop`, `lorekeeper`).
+With `rivendell-forge-identity` (Go) and `rivendell-forge-smiths` (Rust) running end-to-end with Transactional Outbox and `FORGE_DLQ`, we are ready for Slice 3: a browser-based Forge Web UI behind a single-origin gateway. We want a lean, contract-driven frontend that mirrors our backend standards (polyrepo isolation, OpenAPI codegen, zero host toolchain clutter, and swappable infrastructure) while staying fun to evolve across future domain services (`commissions`, `materials`, `workshop`, `lorekeeper`).
 
 ## Decision
 
@@ -28,4 +28,4 @@ With `rivendell-forge-identity` (Go) and `rivendell-forge-smiths` (Rust) running
 
 - Single origin (`http://localhost:8080`) eliminates CORS hacks in both `identity` and `smiths`.
 - OpenAPI specs in `rivendell-forge-docs/openapi/` become machine-enforced contracts on both server and browser sides.
-- Adding future services (`commissions`, `treasury`, `lorekeeper`) requires only adding one Caddy route block and one `openapi-typescript` generation target.
+- Adding future services (`commissions`, `materials`, `lorekeeper`) requires only adding one Caddy route block and one `openapi-typescript` generation target.
