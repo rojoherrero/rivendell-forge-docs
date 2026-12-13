@@ -1,0 +1,117 @@
+# Spec 001: Identity Service (`rivendell-forge-identity`)
+
+- **Status:** Approved
+- **Slice:** Slice 1
+- **Language:** Go
+- **Repository:** `rivendell-forge-identity`
+- **Default Local Port:** `8081` (reserving `8080` for the future Slice 3 API Gateway)
+- **Related ADRs:** [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md)
+- **Contracts:** [OpenAPI](../openapi/identity-v1.yaml) | [Protobuf Events](../proto/forge/identity/v1/events.proto)
+
+---
+
+## 1. Goal
+
+Provide centralized authentication, RBAC role management, Ed25519 JWT/JWKS issuance, revocable refresh tokens, and identity lifecycle events over NATS JetStream so downstream services (starting with `smiths` in Slice 2) can authenticate requests statelessly and react to worker onboarding/deactivation.
+
+## 2. Non-Goals (Slice 1)
+
+- Self-service public registration or email verification (a `steward` provisions identities in Slice 1).
+- Password reset emails, MFA/WebAuthn, or OAuth2/OIDC social login.
+- Transactional Outbox (scheduled as Slice 2.5 hardening; Slice 1 publishes directly to JetStream with explicit error logging/handling).
+- Fine-grained per-resource ABAC permissions (coarse RBAC roles only).
+
+## 3. Domain Model (`identity` PostgreSQL Schema)
+
+All tables live exclusively inside the `identity` schema owned by `identity_user`:
+
+1. **`identities`**
+   - `id` (`UUID`, primary key, UUIDv7 preferred or UUIDv4)
+   - `email` (`TEXT`, unique, stored normalized lowercase)
+   - `display_name` (`TEXT`, not null)
+   - `password_hash` (`TEXT`, not null — Argon2id PHC string)
+   - `status` (`TEXT`, not null — `active` | `deactivated`)
+   - `created_at`, `updated_at`, `deactivated_at` (`TIMESTAMPTZ`)
+2. **`identity_roles`**
+   - `identity_id` (`UUID`, FK → `identities.id` ON DELETE CASCADE)
+   - `role` (`TEXT` — `steward` | `master_smith` | `smith` | `patron`)
+   - Composite PK `(identity_id, role)`
+3. **`refresh_tokens`**
+   - `id` (`UUID`, primary key)
+   - `identity_id` (`UUID`, FK → `identities.id` ON DELETE CASCADE)
+   - `family_id` (`UUID`, not null — groups rotated tokens for reuse detection)
+   - `token_hash` (`TEXT`, unique, not null — SHA-256 hex digest of opaque token)
+   - `expires_at` (`TIMESTAMPTZ`, not null)
+   - `revoked_at` (`TIMESTAMPTZ`, nullable)
+   - `replaced_by_id` (`UUID`, nullable)
+   - `created_at` (`TIMESTAMPTZ`, not null)
+
+## 4. Cryptography & Token Lifecycle
+
+- **Password hashing:** Argon2id (`time=3`, `memory=64 MiB`, `threads=4`, 16-byte random salt, 32-byte key). Never log plaintext passwords or hashes.
+- **Signing keys:** Ed25519 (`EdDSA`). Loaded from PEM/base64 env config (`JWT_SIGNING_PRIVATE_KEY` + `JWT_KEY_ID`) for deterministic local runs, with support for multiple verification keys in JWKS for future key rotation.
+- **Access JWT:**
+  - TTL: **15 minutes** (configurable via env).
+  - Header: `alg: "EdDSA"`, `typ: "JWT"`, `kid: "<key-id>"`.
+  - Claims: `iss` (`"rivendell-forge-identity"`), `aud` (`"rivendell-forge"`), `sub` (`identity_id`), `email`, `roles` (`[]string`), `iat`, `exp`, `jti`.
+- **Refresh Token:**
+  - Opaque 32-byte cryptographically random URL-safe base64 string; only its SHA-256 hash is stored in Postgres.
+  - TTL: **7 days** (configurable via env).
+  - **Rotation & reuse detection:** Calling `/v1/auth/refresh` revokes the presented token and issues a new token in the same `family_id`. If an already-revoked token is presented again, revoke the entire `family_id` immediately and return `401 Unauthorized`.
+
+## 5. Initial Steward Bootstrap
+
+To avoid a chicken-and-egg problem on an empty database:
+- On startup, if `identities` is empty and `BOOTSTRAP_STEWARD_EMAIL` + `BOOTSTRAP_STEWARD_PASSWORD` are configured, seed an active `steward` account idempotently (and emit `forge.identity.v1.created`).
+- If `identities` already has rows, bootstrap is a no-op.
+
+## 6. HTTP API Summary
+
+Full request/response schemas are defined in [openapi/identity-v1.yaml](../openapi/identity-v1.yaml).
+
+| Method & Path | AuthZ | Behavior |
+| --- | --- | --- |
+| `GET /healthz` | Public | Returns `200 OK` if process is alive |
+| `GET /readyz` | Public | Checks Postgres ping + NATS connection; `200` or `503` |
+| `GET /.well-known/jwks.json` | Public | Returns active Ed25519 public key(s) in standard JWKS (`OKP`/`Ed25519`) format |
+| `POST /v1/auth/login` | Public | Verifies credentials for an `active` identity; returns Access JWT + Refresh Token |
+| `POST /v1/auth/refresh` | Public (Refresh Token) | Rotates refresh token; returns new Access JWT + Refresh Token |
+| `POST /v1/auth/logout` | Public (Refresh Token) | Revokes the presented refresh token (idempotent `204`) |
+| `GET /v1/auth/me` | Authenticated | Returns caller's identity profile and current roles from DB |
+| `POST /v1/identities` | `steward` | Creates an identity with 1+ roles; publishes `IdentityCreated` |
+| `GET /v1/identities/{identity_id}` | `steward` or self | Fetches identity details |
+| `PUT /v1/identities/{identity_id}/roles` | `steward` | Replaces roles (1+ required; prevents removing `steward` from the last active steward); publishes `IdentityRolesUpdated` |
+| `POST /v1/identities/{identity_id}/deactivate` | `steward` | Marks identity `deactivated` (prevents deactivating the last active steward), revokes all active refresh tokens, publishes `IdentityDeactivated` |
+
+## 7. NATS JetStream Events
+
+- **Stream name:** `FORGE_IDENTITY` (subjects: `forge.identity.v1.>`)
+- **Serialization:** Protobuf binary payload defined in [proto/forge/identity/v1/events.proto](../proto/forge/identity/v1/events.proto).
+- **NATS Message Headers:**
+  - `Nats-Msg-Id`: `<event_id>` (enables JetStream server-side deduplication)
+  - `X-Event-Type`: e.g. `forge.identity.v1.created`
+  - `X-Correlation-Id`: HTTP `X-Request-Id` / correlation ID
+
+| Subject | Protobuf Message | Trigger |
+| --- | --- | --- |
+| `forge.identity.v1.created` | `forge.identity.v1.IdentityCreated` | Identity created (including initial steward bootstrap) |
+| `forge.identity.v1.roles_updated` | `forge.identity.v1.IdentityRolesUpdated` | Identity roles changed (only emitted if the role set actually changed) |
+| `forge.identity.v1.deactivated` | `forge.identity.v1.IdentityDeactivated` | Identity transitioned from `active` to `deactivated` |
+
+## 8. Key Edge Cases & Failure Modes
+
+- **Duplicate email:** `POST /v1/identities` returns `409 Conflict` (case-insensitive match).
+- **Deactivated account login/refresh:** Returns `401 Unauthorized` without leaking whether the email exists on login.
+- **Last active steward guard:** Rejects self-deactivation or removing `steward` role when it would leave zero active stewards (`409 Conflict`).
+- **Already deactivated identity:** `POST /v1/identities/{id}/deactivate` is idempotent (`200 OK` without emitting a duplicate deactivation event).
+- **NATS temporarily unavailable on write:** In Slice 1 (before Transactional Outbox in Slice 2.5), log a structured error with `event_id` and `identity_id` and return `503` or surface publish failure clearly—explicitly documented so Slice 2.5's Outbox upgrade solves it cleanly.
+
+## 9. Acceptance Criteria
+
+- [ ] Migrations run cleanly against the `identity` Postgres schema using `identity_user` (cannot touch `smiths` schema).
+- [ ] Initial `steward` bootstraps cleanly, logs in, and receives a valid Ed25519 Access JWT + Refresh Token.
+- [ ] `/.well-known/jwks.json` returns a valid JWKS that independently verifies the issued Access JWT.
+- [ ] Refresh token rotation works, and replaying an already-rotated token revokes the token family and returns `401`.
+- [ ] Creating a `smith`, updating roles, and deactivating the account each publish valid Protobuf events to `FORGE_IDENTITY` on NATS JetStream.
+- [ ] Multi-stage `Containerfile` builds a non-root `scratch` / `distroless/static:nonroot` image under 20 MB with `--healthcheck` support.
+- [ ] Unit tests (crypto/JWT/domain guards) and integration tests (real Postgres + NATS) pass via `go test ./...`.

@@ -1,0 +1,74 @@
+# Architecture & Incremental Roadmap
+
+> Active working document tracking the agreed architecture, vertical-slice checklist, and next milestones for **The Forge of Rivendell**.
+
+## 1. Agreed Initial Architecture (Slices 1–2)
+
+```mermaid
+flowchart LR
+    Client["Client / curl / Future UI"] -->|"REST/JSON"| Identity["Identity Service (Go)\nSlice 1"]
+    Client -->|"REST/JSON + Bearer JWT"| Smiths["Smiths Service (Rust)\nSlice 2"]
+
+    Identity -->|"identity_user"| PG_ID[("Postgres\nschema: identity")]
+    Smiths -->|"smiths_user"| PG_SM[("Postgres\nschema: smiths")]
+
+    Smiths -. "Fetch & cache JWKS\n(/.well-known/jwks.json)" .-> Identity
+
+    Identity -- "Protobuf (Buf)\nIdentityCreated / RolesUpdated / Deactivated" --> NATS["NATS JetStream"]
+    NATS -- "Durable Consumer\n+ processed_events idempotency" --> Smiths
+    Smiths -- "Protobuf (Buf)\nSmithProvisioned / AvailabilityChanged" --> NATS
+```
+
+### Summary of Locked Decisions
+
+| Area | Decision | Reference |
+| --- | --- | --- |
+| **Repo topology** | Polyrepo (`rivendell-forge-docs` + 1 repo per service) | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md) |
+| **Languages** | Go (`identity`), Rust (`smiths`) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md) |
+| **Message broker** | NATS JetStream (non-JVM) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md) |
+| **Async contracts** | Protobuf via Buf in `proto/`, local `buf generate` per service | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md) |
+| **HTTP APIs** | REST/JSON documented with OpenAPI in `openapi/` | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md) |
+| **Database & Infra** | Shared Compose in `infra/`; single Postgres with 1 schema + 1 DB role per service | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
+| **AuthN / AuthZ** | Ed25519 Access JWT + JWKS + DB-backed revocable Refresh Tokens + RBAC (`steward`, `master_smith`, `smith`, `patron`) | [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md) |
+| **Reliability** | JetStream durable acks + `processed_events` idempotency in Slices 1–2; Transactional Outbox in Slice 2.5 | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
+| **Observability** | Direct local ports, structured JSON logs, `/healthz` & `/readyz` in Slices 1–2; Gateway + OpenTelemetry in Slice 3 | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
+| **AI workflow** | Spec-driven (`AGENTS.md`, Slice Specs, contracts, ADRs, short post-slice retros) | [AGENTS.md](../AGENTS.md) |
+
+---
+
+## 2. Incremental Roadmap (Vertical Slices)
+
+### Slice 0 — Architecture, Contracts & Local Infra *(Complete)*
+- [x] Initialize `rivendell-forge-docs`, `docs/vision.md`, and `AGENTS.md`
+- [x] Record Accepted ADRs (`0001`–`0004`)
+- [x] Write **Slice 1 Spec** (`specs/001-identity-service.md`) — endpoints, token lifecycle, seed steward bootstrap, RBAC rules, emitted events, acceptance criteria
+- [x] Set up **Buf & Protobuf contracts** (`proto/buf.yaml`, shared event envelope + `forge/identity/v1/events.proto`)
+- [x] Write **Identity OpenAPI spec** (`openapi/identity-v1.yaml`)
+- [x] Create **Shared local Compose** (`infra/compose.yml` + Postgres init SQL for `identity` & `smiths` schemas/roles + NATS JetStream)
+
+### Slice 1 — `rivendell-forge-identity` (Go)
+- [ ] Scaffold Go service repo with local `buf generate` against `rivendell-forge-docs/proto/`
+- [ ] Implement Postgres migrations (`identity` schema: users, roles, refresh_tokens)
+- [ ] Implement Argon2id auth, Ed25519 JWT signing + `/.well-known/jwks.json`, refresh/logout rotation & revocation
+- [ ] Publish `IdentityCreated`, `IdentityRolesUpdated`, `IdentityDeactivated` events to NATS JetStream
+- [ ] Automated unit & integration tests + brief AI retrospective in `dev/retrospectives.md`
+
+### Slice 2 — `rivendell-forge-smiths` (Rust)
+- [ ] Write **Slice 2 Spec** (`specs/002-smiths-service.md`), `openapi/smiths-v1.yaml`, and `forge/smiths/v1/events.proto`
+- [ ] Scaffold Rust (`axum` + `sqlx` + `async-nats` + `prost`) repo with `buf generate`
+- [ ] Implement stateless Ed25519 JWT verification via `identity` JWKS + RBAC extractors
+- [ ] Implement idempotent JetStream consumer (`processed_events` table in `smiths` schema) for auto-provisioning and deactivating smiths
+- [ ] Implement Smiths REST API (enrich specialties, forge rank, availability, list/filter available smiths)
+- [ ] End-to-end verification (Go `identity` → NATS → Rust `smiths`) + brief AI retrospective
+
+### Slice 2.5 — Reliability Hardening
+- [ ] Introduce **Transactional Outbox** in `identity` (and `smiths`) so DB writes and NATS publishes are atomic
+- [ ] Add dead-letter handling / poison-message tests on JetStream
+
+### Slice 3 — Forge UI, Gateway & Observability
+- [ ] Add API Gateway / reverse proxy (single origin, no CORS hacks) + lightweight Web UI (exact framework TBD in Slice 3; plugs cleanly into our REST/OpenAPI specs)
+- [ ] Add OpenTelemetry distributed tracing across Go → NATS → Rust
+- [ ] Add next domain service (**Commissions** or **Treasury**)
+
+### Slice 4 — AI Inside the Forge (`lorekeeper`)
+- [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)

@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package forge.common.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// EventMetadata is embedded in every domain event published to NATS JetStream.
+message EventMetadata {
+  // Unique identifier for this event (UUID string). Also sent in Nats-Msg-Id
+  // and used by consumers for idempotency deduplication.
+  string event_id = 1;
+
+  // Canonical event type matching the NATS subject (e.g., "forge.identity.v1.created").
+  string event_type = 2;
+
+  // UTC timestamp when the event occurred in the producing service.
+  google.protobuf.Timestamp occurred_at = 3;
+
+  // Name of the producing service (e.g., "rivendell-forge-identity").
+  string producer = 4;
+
+  // Request or workflow correlation identifier propagated across services.
+  string correlation_id = 5;
+
+  // Optional event_id of the upstream event that caused this event.
+  string causation_id = 6;
+}

@@ -1,0 +1,33 @@
+# The Forge of Rivendell — Architecture, Contracts & Specs
+
+Central documentation, contracts, and local-infrastructure hub for **The Forge of Rivendell**, a polyglot microservices system (**Go** + **Rust**, **PostgreSQL**, **NATS JetStream**) built incrementally using spec-driven AI-assisted engineering.
+
+## Project Goals
+
+1. **Practice AI-assisted software engineering** — drive development through concise Slice Specs, ADRs, formal contracts (Protobuf + OpenAPI), and short post-slice retrospectives.
+2. **Build incrementally ("little by little")** — prove small vertical slices end-to-end before adding complexity.
+3. **Explore polyglot microservices** — pair **Go** and **Rust** services communicating asynchronously over **NATS JetStream** (non-JVM) with **Protobuf (Buf)** contracts and **PostgreSQL** persistence.
+4. **Integrate AI features later** — leave clean domain boundaries to add an AI-powered Forge service (e.g., Lorekeeper / `pgvector`) once the core platform is solid.
+
+## Repository Structure
+
+```text
+.
+├── AGENTS.md                  # Cross-repo AI engineering playbook & conventions
+├── docs/
+│   ├── vision.md              # Domain vision, roles & ubiquitous language
+│   └── adr/                   # Architecture Decision Records
+├── specs/                     # Concise vertical-slice specifications (planned)
+├── proto/                     # Shared Protobuf event contracts managed with Buf (planned)
+├── openapi/                   # REST/JSON OpenAPI specs per service (planned)
+├── infra/                     # Shared local Docker/Podman Compose (Postgres + NATS) (planned)
+└── dev/                       # Active working proposals, checklists & AI retrospectives
+```
+
+## Service Repositories (Polyrepo)
+
+Each microservice lives in its own repository and consumes `.proto` contracts from this repo via local `buf generate`:
+
+1. **`rivendell-forge-identity`** *(Slice 1 — Go)*: Authentication, Ed25519 JWT + JWKS, revocable refresh tokens, RBAC roles, identity lifecycle events.
+2. **`rivendell-forge-smiths`** *(Slice 2 — Rust)*: Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation.
+3. *Future services*: `commissions`, `treasury`, `workshop`, `lorekeeper` (AI).

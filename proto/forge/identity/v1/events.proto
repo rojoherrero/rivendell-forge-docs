@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package forge.identity.v1;
+
+import "forge/common/v1/envelope.proto";
+
+// RBAC roles defined for The Forge of Rivendell.
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_STEWARD = 1;
+  ROLE_MASTER_SMITH = 2;
+  ROLE_SMITH = 3;
+  ROLE_PATRON = 4;
+}
+
+// Published to subject: forge.identity.v1.created
+message IdentityCreated {
+  forge.common.v1.EventMetadata metadata = 1;
+  string identity_id = 2;
+  string email = 3;
+  string display_name = 4;
+  repeated Role roles = 5;
+}
+
+// Published to subject: forge.identity.v1.roles_updated
+message IdentityRolesUpdated {
+  forge.common.v1.EventMetadata metadata = 1;
+  string identity_id = 2;
+  repeated Role previous_roles = 3;
+  repeated Role current_roles = 4;
+}
+
+// Published to subject: forge.identity.v1.deactivated
+message IdentityDeactivated {
+  forge.common.v1.EventMetadata metadata = 1;
+  string identity_id = 2;
+  string reason = 3;
+}

@@ -1,0 +1,35 @@
+# AI Engineering Playbook (`AGENTS.md`)
+
+This file defines shared conventions for humans and AI agents working across **The Forge of Rivendell** repositories (`rivendell-forge-docs` and every service repo).
+
+## 1. Source of Truth Hierarchy
+
+Before designing or coding in any service repository, consult `rivendell-forge-docs` in this order:
+1. **`docs/adr/`** — Accepted architectural decisions (do not contradict without proposing a superseding ADR).
+2. **`docs/vision.md`** — Ubiquitous language, bounded contexts, and RBAC roles.
+3. **`proto/`** & **`openapi/`** — Authoritative async event schemas (Protobuf/Buf) and HTTP contracts (OpenAPI).
+4. **`specs/`** — Slice specifications defining scope, acceptance criteria, and edge cases.
+5. **`dev/`** — Working proposals, active checklists, and post-slice AI retrospectives.
+
+## 2. Spec-Driven Slice Workflow
+
+Every feature or microservice slice follows five steps:
+
+1. **Spec:** Write a concise slice spec in `specs/` (goals, non-goals, HTTP endpoints, NATS events, failure modes, acceptance criteria).
+2. **Contracts:** Define or update `.proto` event schemas (linted with `buf lint`) and OpenAPI specs in `rivendell-forge-docs`.
+3. **Plan:** Break the implementation into small, reviewable steps inside the target service repo.
+4. **Implement & Verify:** Write code alongside unit + integration tests (real Postgres & NATS via Compose where appropriate). Never skip error handling, idempotency checks, or migrations.
+5. **Retrospect:** Add a short note in `dev/retrospectives.md` capturing what worked well with AI, where context was missing, and what to refine next slice.
+
+## 3. Cross-Service Engineering Rules
+
+- **Database isolation:** Each service owns a single PostgreSQL schema and dedicated DB role (e.g., `identity`, `smiths`). Never query another service's schema directly.
+- **Event contracts:** All NATS JetStream messages are serialized with **Protobuf** generated from `rivendell-forge-docs/proto/` via `buf generate`. Never hand-write divergent payload structs.
+- **Idempotency:** Every event consumer persists processed `event_id` values inside its own Postgres schema transactionally with its state update.
+- **AuthN/AuthZ:** Only `identity` handles passwords and signs JWTs (Ed25519). Other services verify JWTs statelessly via `identity`'s `/.well-known/jwks.json` endpoint and enforce RBAC claims.
+- **Operational baseline:** Every service exposes `/healthz` (liveness), `/readyz` (DB + NATS readiness), and structured JSON logs.
+- **Slim OCI containers (Podman/Buildah):** Every service uses a multi-stage `Containerfile` producing a minimal, non-root image (`scratch` or `distroless/static:nonroot`, no shell/package manager):
+  - **Go:** Static binary (`CGO_ENABLED=0`, `-trimpath -ldflags="-s -w"`).
+  - **Rust:** Static `musl` binary with pure-Rust TLS (`rustls`, no OpenSSL) and stripped release symbols.
+  - Because `scratch`/`distroless` has no `curl`/`sh`, provide a lightweight self-check flag (e.g., `--healthcheck`) when container healthchecks are needed.
+- **Build little by little:** Avoid speculative abstractions or premature infra (e.g., no API gateway, OpenTelemetry, or Kubernetes until their designated slice).

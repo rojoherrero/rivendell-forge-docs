@@ -1,0 +1,74 @@
+name: rivendell-forge
+
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rivendell_forge}
+      POSTGRES_USER: ${POSTGRES_USER:-forge_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forge_admin_dev}
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER:-identity_user}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity_dev_pass}
+      SMITHS_DB_USER: ${SMITHS_DB_USER:-smiths_user}
+      SMITHS_DB_PASSWORD: ${SMITHS_DB_PASSWORD:-smiths_dev_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro,Z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-forge_admin} -d ${POSTGRES_DB:-rivendell_forge}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - rivendell_forge
+
+  nats:
+    image: docker.io/library/nats:2-scratch
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "4222:4222"   # NATS client protocol
+      - "8222:8222"   # HTTP monitoring (/healthz, /jsz, /varz)
+    volumes:
+      - nats_data:/data
+    networks:
+      - rivendell_forge
+
+  # ---------------------------------------------------------------------------
+  # Microservices — uncomment as each sibling repository is created under ../..
+  # ---------------------------------------------------------------------------
+  # identity:
+  #   build:
+  #     context: ../../rivendell-forge-identity
+  #     dockerfile: Containerfile
+  #   ports:
+  #     - "8081:8081"
+  #   depends_on:
+  #     - postgres
+  #     - nats
+  #   networks:
+  #     - rivendell_forge
+  #
+  # smiths:
+  #   build:
+  #     context: ../../rivendell-forge-smiths
+  #     dockerfile: Containerfile
+  #   ports:
+  #     - "8082:8082"
+  #   depends_on:
+  #     - postgres
+  #     - nats
+  #     - identity
+  #   networks:
+  #     - rivendell_forge
+
+volumes:
+  postgres_data:
+  nats_data:
+
+networks:
+  rivendell_forge:
+    driver: bridge

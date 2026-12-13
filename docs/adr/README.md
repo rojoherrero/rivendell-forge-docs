@@ -1,0 +1,18 @@
+# Architecture Decision Records (ADRs)
+
+This directory records key architectural decisions made for the Forge of Rivendell.
+
+## Index
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-tech-stack-and-messaging.md) | Core Technology Stack and NATS JetStream | Accepted |
+| [0002](0002-polyrepo-and-contracts.md) | Polyrepo Topology, Protobuf (Buf), and REST/OpenAPI | Accepted |
+| [0003](0003-auth-and-workforce-boundary.md) | Dedicated Identity Service and Event-Driven Smiths Workforce | Accepted |
+| [0004](0004-local-infra-and-messaging-reliability.md) | Local Infrastructure, Schema Isolation, and Messaging Reliability | Accepted |
+
+## Status Lifecycle
+
+- **Proposed** — Under discussion; open for revision.
+- **Accepted** — Agreed upon and active.
+- **Superseded** — Replaced by a newer ADR (link to it).

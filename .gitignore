@@ -1,0 +1,7 @@
+# Local environment overrides
+infra/.env
+.env
+
+# Editor / OS
+.DS_Store
+*.swp
