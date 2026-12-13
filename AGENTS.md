@@ -24,6 +24,7 @@ Every feature or microservice slice follows five steps:
 ## 3. Cross-Service Engineering Rules
 
 - **Internal architecture:** Follow Pragmatic Hexagonal Architecture (Ports & Adapters) with a `UnitOfWork` port for atomic multi-repository transactions (see [ADR 0005](docs/adr/0005-service-internal-architecture.md)). Keep `domain/` and `app/` free of HTTP, SQL driver, NATS, and Protobuf imports.
+- **Go baseline & testing:** Use stdlib `net/http` + `log/slog`, `pgx/v5` + `sqlc`, embedded `goose` migrations, fast unit tests with hand-written in-memory fakes, and `//go:build integration` tests against `infra/compose.yml` (see [ADR 0006](docs/adr/0006-go-service-stack-and-testing.md)).
 - **Database isolation:** Each service owns a single PostgreSQL schema and dedicated DB role (e.g., `identity`, `smiths`). Never query another service's schema directly.
 - **Event contracts:** All NATS JetStream messages are serialized with **Protobuf** generated from `rivendell-forge-docs/proto/` via `buf generate`. Never hand-write divergent payload structs.
 - **Idempotency:** Every event consumer persists processed `event_id` values inside its own Postgres schema transactionally with its state update.

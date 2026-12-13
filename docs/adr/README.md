@@ -11,6 +11,7 @@ This directory records key architectural decisions made for the Forge of Rivende
 | [0003](0003-auth-and-workforce-boundary.md) | Dedicated Identity Service and Event-Driven Smiths Workforce | Accepted |
 | [0004](0004-local-infra-and-messaging-reliability.md) | Local Infrastructure, Schema Isolation, and Messaging Reliability | Accepted |
 | [0005](0005-service-internal-architecture.md) | Pragmatic Hexagonal Architecture and Unit of Work | Accepted |
+| [0006](0006-go-service-stack-and-testing.md) | Go Service Baseline Stack and Testing Strategy | Accepted |
 
 ## Status Lifecycle
 

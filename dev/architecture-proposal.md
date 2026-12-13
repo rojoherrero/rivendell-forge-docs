@@ -34,6 +34,7 @@ flowchart LR
 | **Observability** | Direct local ports, structured JSON logs, `/healthz` & `/readyz` in Slices 1–2; Gateway + OpenTelemetry in Slice 3 | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **AI workflow** | Spec-driven (`AGENTS.md`, Slice Specs, contracts, ADRs, short post-slice retros) | [AGENTS.md](../AGENTS.md) |
 | **Service internals** | Pragmatic Hexagonal (Ports & Adapters) + `UnitOfWork` port (Go closure / Rust `TxScope`) | [ADR 0005](../docs/adr/0005-service-internal-architecture.md) |
+| **Go stack & tests** | Stdlib `net/http` + `log/slog`, `pgx/v5` + `sqlc`, embedded `goose`, unit fakes + Compose integration tests (Testcontainers later) | [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) |
 
 ---
 
@@ -62,9 +63,10 @@ flowchart LR
 - [ ] Implement Smiths REST API (enrich specialties, forge rank, availability, list/filter available smiths)
 - [ ] End-to-end verification (Go `identity` → NATS → Rust `smiths`) + brief AI retrospective
 
-### Slice 2.5 — Reliability Hardening
+### Slice 2.5 — Reliability & Test Hardening
 - [ ] Introduce **Transactional Outbox** in `identity` (and `smiths`) so DB writes and NATS publishes are atomic
 - [ ] Add dead-letter handling / poison-message tests on JetStream
+- [ ] Evaluate migrating integration tests to **Testcontainers** (`testcontainers-go` / `testcontainers-rs` via rootless Podman socket) for self-contained local & CI runs
 
 ### Slice 3 — Forge UI, Gateway & Observability
 - [ ] Add API Gateway / reverse proxy (single origin, no CORS hacks) + lightweight Web UI (exact framework TBD in Slice 3; plugs cleanly into our REST/OpenAPI specs)
