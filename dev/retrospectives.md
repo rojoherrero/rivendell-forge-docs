@@ -44,3 +44,23 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 ### Adjustments for Slice 2.5 (Reliability & Test Hardening)
 - Leverage the existing Hexagonal `UnitOfWork` port in both Go (`WithinTx`) and Rust (`TxScope`) to add Transactional Outbox writes atomically without touching `domain/`.
 - Add a clean test verifying that `identity` / `smiths` recover cleanly when NATS restarts while outbox rows are pending.
+
+---
+
+## Slice 2.5 — Reliability & Test Hardening (Outbox, DLQ, Local Daily Logs, Testcontainers Eval)
+
+**Date:** 2026-12-13
+
+### What Worked Really Well
+- **Hexagonal `UnitOfWork` paid immediate dividends:** Moving event writes into `TxRepositories.Events` (Go) and `SmithTx::enqueue_event` (Rust) eliminated the Postgres-to-NATS dual-write window completely with **zero changes to `domain/`** and zero Protobuf/NATS leaks into `app/`.
+- **Testable adapter boundaries (`OutboxStore` / `process_identity_message`):** Separating pure relay/disposition logic from live NATS/Postgres transport let us unit-test exponential backoff, partial-batch failures, poison-pill DLQ routing, and `max_deliver` exhaustion in milliseconds before hitting real JetStream.
+- **Pragmatic scope cuts:** Deferring OpenTelemetry (in favor of zero-dependency UTC daily JSONL logs) and deferring Testcontainers (after checking `podman.socket` and SELinux/compile trade-offs) kept the developer loop sub-second (`0.30s` Go / `0.67s` Rust integration runs) and zero-bloat.
+
+### Friction & Lessons Learned
+- **Outbox test assertion timing:** A JetStream consumer can receive the published message *before* the outbox relay's Postgres transaction commits `published_at = NOW()`. Polling briefly for `published_at IS NULL` count to reach 0 eliminated that race cleanly.
+- **Rootless Podman shared bind mounts for `distroless:nonroot`:** Sharing `./logs` across multiple non-root (`UID 65532`) containers requires lowercase `:z` (shared SELinux label, not private `:Z`) plus `userns_mode: keep-id:uid=65532,gid=65532` so log files remain owned by the host user.
+- **Shared-table Rust integration tests:** When adding multiple `#[ignore]` integration tests in `tests/integration_test.rs` that assert on global `outbox_events` state, running with `--test-threads=1` avoids cross-test interference.
+
+### Adjustments for Slice 3 (Gateway, Web UI & Next Domain Service)
+- Keep `X-Request-Id` / `correlation_id` propagation consistent from the API Gateway all the way through HTTP/gRPC headers, JSONL logs, and `outbox_events.correlation_id`.
+- Before writing the first Swift service (`treasury`), lock a concise Swift Baseline ADR (matching ADR 0006/0007) covering Hummingbird/Vapor, `grpc-swift-2`, Postgres migrations, `LOG_DIR` daily JSONL logging, and static `musl` OCI builds.

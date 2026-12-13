@@ -47,8 +47,30 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - Switched local Antigravity GitHub MCP server to Podman (`ghcr.io/github/github-mcp-server` with `--network=host`).
   - Recorded Slice 0/1 AI retrospective in [dev/retrospectives.md](retrospectives.md).
 
-### Next Up — Slice 2.5 (Reliability & Test Hardening)
-1. Introduce the **Transactional Outbox** (`outbox_events` + background relay with `FOR UPDATE SKIP LOCKED`) in both `rivendell-forge-identity` (Go) and `rivendell-forge-smiths` (Rust) inside their existing `UnitOfWork` ports.
-2. Add dead-letter / poison-message handling tests on NATS JetStream.
-3. Evaluate migrating integration tests to **Testcontainers** (`testcontainers-go` / `testcontainers-rs` via rootless Podman socket) for self-contained local & CI runs.
-4. *(Slice 3+ ahead)* API Gateway + Valkey (rate limiting / revocation denylist) + end-to-end `X-Request-Id` / `correlation_id` log & event propagation (building on local `infra/logs/` files, with OpenTelemetry revisited after ~2 more services are added) + Web UI (TypeScript + Rust/WASM) + next domain services (`commissions`, `treasury` in **Swift** with internal gRPC per ADR 0008).
+---
+
+## 2026-12-13 — Session 2: Lean Observability (Local Daily Logs) & Slice 2.5 (Reliability & Test Hardening)
+
+### Observability Adjustment & Local Daily Log Rolling
+- Deferred OpenTelemetry until ~2+ more services are added ([ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [architecture-proposal.md](architecture-proposal.md)).
+- Added optional `LOG_DIR` UTC daily-rolling JSONL file writers with zero new dependencies in both `rivendell-forge-identity` (`cmd/identity/daily_log.go`) and `rivendell-forge-smiths` (`src/logging.rs`), tee'd to `stdout` so `podman-compose logs` still works.
+- Wired `LOG_DIR=/var/log/forge`, shared `./logs:/var/log/forge:z` bind mounts, and `userns_mode: keep-id:uid=65532,gid=65532` in [infra/compose.yml](../infra/compose.yml) for `distroless:nonroot` compatibility (`postgres` & `nats` persist via Podman `k8s-file` `max-size: 10mb`).
+
+### Slice 2.5 — Reliability & Test Hardening *(Complete)*
+- **Transactional Outbox (`rivendell-forge-identity`, Go):**
+  - Added embedded goose migration `00002_outbox_events.sql`, `queries/outbox.sql`, and regenerated `sqlcgen` bindings (`make gen-sqlc`).
+  - Moved event publishing onto `app.TxRepositories.Events` inside `UnitOfWork.WithinTx`, eliminating the Postgres-to-NATS dual-write window while keeping `domain/` and `app/` Protobuf-free.
+  - Added `postgres.OutboxRelay` (`FOR UPDATE SKIP LOCKED`, bounded exponential backoff `1s`–`30s`, immediate commit wakeup channel, graceful shutdown).
+  - Verified `go test -race ./...` (including rollback atomicity and relay retry/backoff unit tests) and `go test -race -tags=integration ./internal/integration/...` (`0.30s` against live Postgres + NATS confirming all 4 `outbox_events` published).
+- **Transactional Outbox & `FORGE_DLQ` (`rivendell-forge-smiths`, Rust):**
+  - Added `migrations/0002_outbox_events.sql`, `SmithTx::enqueue_event`, `PostgresOutboxStore`, and `OutboxRelay` (`FOR UPDATE SKIP LOCKED`, `tokio::sync::Notify` wakeup, bounded exponential backoff, graceful shutdown), removing direct post-commit publishing from `SmithService` and `IdentitySyncService`.
+  - Added `FORGE_DLQ` JetStream stream (`forge.dlq.>`) and `NatsDeadLetterPublisher` (`src/adapter/nats/dlq.rs`), hardened `run_identity_consumer` with `max_deliver` (`NATS_MAX_DELIVER`, default `5`) and `nak_delay` (`NATS_NAK_DELAY_MS`, default `2000`), routing both corrupt Protobuf poison pills (`X-DLQ-Reason: decode_error`) and exhausted retries (`X-DLQ-Reason: max_deliver_exceeded`) to `forge.dlq.smiths.<original_subject>`.
+  - Verified `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (20/20 unit tests in `0.00s`), and `cargo test -- --ignored --test-threads=1` (2/2 integration tests in `0.67s`: full E2E outbox + poison-pill & `max_deliver` DLQ routing).
+- **Testcontainers Evaluation:**
+  - Evaluated `testcontainers-go` / `testcontainers-rs` against rootless Podman (`podman.socket` disabled, SELinux Ryuk friction, dependency/compile weight, Swift asymmetry) in [dev/testcontainers-evaluation.md](testcontainers-evaluation.md) — decided to keep fast Compose integration tests for local dev and future CI `services:` containers.
+- **Retrospective:** Recorded Slice 2.5 learnings in [dev/retrospectives.md](retrospectives.md).
+
+### Next Up — Slice 3 (Forge UI, Gateway & Next Domain Service)
+1. Add API Gateway / reverse proxy (single origin, no CORS hacks) + Valkey (rate limiting / revocation denylist as needed) + lightweight Web UI plugging into our REST/OpenAPI specs.
+2. Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP/gRPC → structured JSON logs → NATS `EventMetadata`.
+3. Add the next domain service (**Commissions** or **Treasury** in **Swift** with internal gRPC per [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md)).

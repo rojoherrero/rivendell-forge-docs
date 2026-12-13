@@ -30,7 +30,7 @@ flowchart LR
 | **HTTP & Internal RPC** | REST/JSON + OpenAPI (`openapi/`) for external APIs; gRPC + Protobuf (`proto/`) for shallow internal sync RPC (starting with `treasury` in Swift) | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) |
 | **Database & Infra** | Shared Compose in `infra/`; single Postgres with 1 schema + 1 DB role per service | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **AuthN / AuthZ** | Ed25519 Access JWT + JWKS + DB-backed revocable Refresh Tokens + RBAC (`steward`, `master_smith`, `smith`, `patron`) | [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md) |
-| **Reliability** | JetStream durable acks + `processed_events` idempotency in Slices 1–2; Transactional Outbox in Slice 2.5 | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
+| **Reliability** | JetStream durable acks + `processed_events` idempotency + Transactional Outbox (`outbox_events` + `FOR UPDATE SKIP LOCKED` relay) + `FORGE_DLQ` dead-letter stream (`max_deliver` + poison-pill routing) | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **Observability** | Structured JSON logs tee'd to daily-rolling local JSONL files (`LOG_DIR` → `infra/logs/<service>-YYYY-MM-DD.log`), `/healthz` & `/readyz`, and end-to-end `X-Request-Id` / `correlation_id` propagation; Gateway in Slice 3; OpenTelemetry deferred until ~2+ more services are added (opt-in Compose profile) | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **AI workflow** | Spec-driven (`AGENTS.md`, Slice Specs, contracts, ADRs, short post-slice retros) | [AGENTS.md](../AGENTS.md) |
 | **Service internals** | Pragmatic Hexagonal (Ports & Adapters) + `UnitOfWork` port (Go closure / Rust `TxScope`) | [ADR 0005](../docs/adr/0005-service-internal-architecture.md) |
@@ -64,10 +64,10 @@ flowchart LR
 - [x] Implement Smiths REST API (enrich specialties, forge rank, availability, list/filter available smiths)
 - [x] End-to-end verification (Go `identity` → NATS → Rust `smiths`) + brief AI retrospective
 
-### Slice 2.5 — Reliability & Test Hardening
-- [ ] Introduce **Transactional Outbox** in `identity` (and `smiths`) so DB writes and NATS publishes are atomic
-- [ ] Add dead-letter handling / poison-message tests on JetStream
-- [ ] Evaluate migrating integration tests to **Testcontainers** (`testcontainers-go` / `testcontainers-rs` via rootless Podman socket) for self-contained local & CI runs
+### Slice 2.5 — Reliability & Test Hardening *(Complete)*
+- [x] Introduce **Transactional Outbox** in `identity` (Go) and `smiths` (Rust) so DB writes and NATS publishes are atomic (`outbox_events` + `FOR UPDATE SKIP LOCKED` background relay + immediate commit wakeup)
+- [x] Add dead-letter (`FORGE_DLQ`) & poison-message handling + unit/integration tests on JetStream (`decode_error` & `max_deliver_exceeded`)
+- [x] Evaluate migrating integration tests to **Testcontainers** (`testcontainers-go` / `testcontainers-rs` via rootless Podman socket) — documented in [dev/testcontainers-evaluation.md](testcontainers-evaluation.md) (deferred in favor of fast Compose integration tests)
 
 ### Slice 3 — Forge UI, Gateway & Next Domain Service
 - [ ] Add API Gateway / reverse proxy (single origin, no CORS hacks) + lightweight Web UI (exact framework TBD in Slice 3; plugs cleanly into our REST/OpenAPI specs)
