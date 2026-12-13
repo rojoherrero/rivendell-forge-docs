@@ -1,0 +1,383 @@
+openapi: 3.1.0
+info:
+  title: Rivendell Forge — Smiths / Workforce Service API
+  version: 1.0.0
+  description: >
+    Workforce roster, artisan ranks, craft specialties, and availability management
+    for The Forge of Rivendell. Profiles are automatically provisioned and deactivated
+    from Identity NATS JetStream events and authenticated statelessly via Identity JWKS.
+servers:
+  - url: http://localhost:8082
+    description: Local development server
+
+tags:
+  - name: System
+  - name: Smiths
+
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      summary: Liveness probe
+      operationId: getHealthz
+      responses:
+        "200":
+          description: Service process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /readyz:
+    get:
+      tags: [System]
+      summary: Readiness probe (Postgres + NATS)
+      operationId: getReadyz
+      responses:
+        "200":
+          description: Service dependencies are reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: One or more dependencies are unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/smiths:
+    get:
+      tags: [Smiths]
+      summary: List forge smiths with optional filters (any authenticated role)
+      operationId: listSmiths
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: active
+          in: query
+          required: false
+          description: Filter by active status (omit to return all)
+          schema:
+            type: boolean
+        - name: rank
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Rank"
+        - name: availability
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Availability"
+        - name: specialty
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Specialty"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paginated list of matching smiths
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmithListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/smiths/me:
+    get:
+      tags: [Smiths]
+      summary: Fetch the authenticated smith's own profile (smith or master_smith)
+      operationId: getMySmithProfile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Caller's smith profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Smith"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/smiths/{identity_id}:
+    get:
+      tags: [Smiths]
+      summary: Fetch a smith profile by identity ID (any authenticated role)
+      operationId: getSmith
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdentityId"
+      responses:
+        "200":
+          description: Smith profile details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Smith"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    patch:
+      tags: [Smiths]
+      summary: Enrich or update a smith profile (steward or master_smith)
+      operationId: updateSmithProfile
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdentityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSmithProfileRequest"
+      responses:
+        "200":
+          description: Smith profile updated (emits SmithProfileUpdated if changed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Smith"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/smiths/{identity_id}/availability:
+    put:
+      tags: [Smiths]
+      summary: Update a smith's availability (steward, master_smith, or self)
+      operationId: updateSmithAvailability
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdentityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAvailabilityRequest"
+      responses:
+        "200":
+          description: Availability updated (emits SmithAvailabilityChanged if changed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Smith"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdentityId:
+      name: identity_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Validation or malformed request error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing, invalid, or expired Access JWT
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Authenticated caller lacks required role or ownership
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Smith profile not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Domain conflict (e.g., attempting to modify an inactive smith)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    Rank:
+      type: string
+      enum: [apprentice, journeyman, master]
+
+    Availability:
+      type: string
+      enum: [available, forging, resting, unavailable]
+
+    Specialty:
+      type: string
+      enum:
+        - blades
+        - armor
+        - mithril_work
+        - runesmithing
+        - jewelry
+        - archery_fletching
+        - restoration
+
+    Smith:
+      type: object
+      required:
+        - identity_id
+        - email
+        - display_name
+        - rank
+        - availability
+        - active
+        - specialties
+        - bio
+        - created_at
+        - updated_at
+      properties:
+        identity_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        display_name:
+          type: string
+        rank:
+          $ref: "#/components/schemas/Rank"
+        availability:
+          $ref: "#/components/schemas/Availability"
+        active:
+          type: boolean
+        specialties:
+          type: array
+          items:
+            $ref: "#/components/schemas/Specialty"
+          uniqueItems: true
+        bio:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        deactivated_at:
+          type: ["string", "null"]
+          format: date-time
+
+    SmithListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Smith"
+        total:
+          type: integer
+          minimum: 0
+
+    UpdateSmithProfileRequest:
+      type: object
+      minProperties: 1
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        rank:
+          $ref: "#/components/schemas/Rank"
+        specialties:
+          type: array
+          items:
+            $ref: "#/components/schemas/Specialty"
+          uniqueItems: true
+        bio:
+          type: string
+          maxLength: 500
+
+    UpdateAvailabilityRequest:
+      type: object
+      required: [availability]
+      properties:
+        availability:
+          $ref: "#/components/schemas/Availability"
+
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: smith_inactive
+        message:
+          type: string
+        request_id:
+          type: string

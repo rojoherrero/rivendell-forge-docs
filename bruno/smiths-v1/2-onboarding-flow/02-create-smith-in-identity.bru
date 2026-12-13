@@ -1,0 +1,37 @@
+meta {
+  name: Create Smith in Identity (triggers NATS onboarding)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{identityBaseUrl}}/v1/identities
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{stewardToken}}
+}
+
+body:json {
+  {
+    "email": "{{smithEmail}}",
+    "display_name": "Celebrimbor",
+    "password": "{{smithPassword}}",
+    "roles": ["smith"]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("smithId", res.body.id);
+  }
+}
+
+tests {
+  test("smith identity created (201)", function() {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.body.id).to.be.a("string");
+  });
+}

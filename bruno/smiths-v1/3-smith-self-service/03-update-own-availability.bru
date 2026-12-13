@@ -1,0 +1,28 @@
+meta {
+  name: Update Own Availability (forging)
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{smithsBaseUrl}}/v1/smiths/{{smithId}}/availability
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{smithToken}}
+}
+
+body:json {
+  {
+    "availability": "forging"
+  }
+}
+
+tests {
+  test("smith updates own availability (200)", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.availability).to.equal("forging");
+  });
+}

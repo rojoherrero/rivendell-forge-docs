@@ -1,0 +1,27 @@
+meta {
+  name: Smith Cannot Enrich Profile (403 Forbidden)
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{smithsBaseUrl}}/v1/smiths/{{smithId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{smithToken}}
+}
+
+body:json {
+  {
+    "rank": "master"
+  }
+}
+
+tests {
+  test("regular smith forbidden from PATCH (403)", function() {
+    expect(res.getStatus()).to.equal(403);
+  });
+}

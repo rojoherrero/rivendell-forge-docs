@@ -1,0 +1,18 @@
+meta {
+  name: Readyz
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{smithsBaseUrl}}/readyz
+  body: none
+  auth: none
+}
+
+tests {
+  test("smiths dependencies are ready (200)", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.status).to.equal("ok");
+  });
+}

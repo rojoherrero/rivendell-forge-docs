@@ -1,0 +1,27 @@
+meta {
+  name: Reject Availability Update on Inactive Smith (409)
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{smithsBaseUrl}}/v1/smiths/{{smithId}}/availability
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{stewardToken}}
+}
+
+body:json {
+  {
+    "availability": "available"
+  }
+}
+
+tests {
+  test("updating inactive smith rejected with 409", function() {
+    expect(res.getStatus()).to.equal(409);
+  });
+}

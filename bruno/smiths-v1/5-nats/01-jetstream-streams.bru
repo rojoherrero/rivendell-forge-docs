@@ -1,0 +1,18 @@
+meta {
+  name: Inspect JetStream Streams (FORGE_IDENTITY & FORGE_SMITHS)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{natsMonitorUrl}}/jsz?streams=true
+  body: none
+  auth: none
+}
+
+tests {
+  test("NATS JetStream monitoring reachable (200)", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.streams).to.be.at.least(2);
+  });
+}

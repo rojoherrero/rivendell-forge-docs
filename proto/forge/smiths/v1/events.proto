@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package forge.smiths.v1;
+
+import "forge/common/v1/envelope.proto";
+
+// Artisan rank within The Forge of Rivendell.
+enum Rank {
+  RANK_UNSPECIFIED = 0;
+  RANK_APPRENTICE = 1;
+  RANK_JOURNEYMAN = 2;
+  RANK_MASTER = 3;
+}
+
+// Current working availability of a smith.
+enum Availability {
+  AVAILABILITY_UNSPECIFIED = 0;
+  AVAILABILITY_AVAILABLE = 1;
+  AVAILABILITY_FORGING = 2;
+  AVAILABILITY_RESTING = 3;
+  AVAILABILITY_UNAVAILABLE = 4;
+}
+
+// Craft specialties a smith may hold.
+enum Specialty {
+  SPECIALTY_UNSPECIFIED = 0;
+  SPECIALTY_BLADES = 1;
+  SPECIALTY_ARMOR = 2;
+  SPECIALTY_MITHRIL_WORK = 3;
+  SPECIALTY_RUNESMITHING = 4;
+  SPECIALTY_JEWELRY = 5;
+  SPECIALTY_ARCHERY_FLETCHING = 6;
+  SPECIALTY_RESTORATION = 7;
+}
+
+// Published to subject: forge.smiths.v1.onboarded
+message SmithOnboarded {
+  forge.common.v1.EventMetadata metadata = 1;
+  string identity_id = 2;
+  string display_name = 3;
+  Rank rank = 4;
+  Availability availability = 5;
+}
+
+// Published to subject: forge.smiths.v1.profile_updated
+message SmithProfileUpdated {
+  forge.common.v1.EventMetadata metadata = 1;
+  string identity_id = 2;
+  string display_name = 3;
+  Rank rank = 4;
+  repeated Specialty specialties = 5;
+  string bio = 6;
+}
+
+// Published to subject: forge.smiths.v1.availability_changed
+message SmithAvailabilityChanged {
+  forge.common.v1.EventMetadata metadata = 1;
+  string identity_id = 2;
+  Availability previous_availability = 3;
+  Availability current_availability = 4;
+}
+
+// Published to subject: forge.smiths.v1.deactivated
+message SmithDeactivated {
+  forge.common.v1.EventMetadata metadata = 1;
+  string identity_id = 2;
+  string reason = 3;
+}

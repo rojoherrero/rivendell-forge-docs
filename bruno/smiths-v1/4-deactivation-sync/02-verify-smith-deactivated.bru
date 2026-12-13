@@ -1,0 +1,23 @@
+meta {
+  name: Verify Smith Deactivated in Smiths Service
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{smithsBaseUrl}}/v1/smiths/{{smithId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{stewardToken}}
+}
+
+tests {
+  test("smith marked inactive and unavailable", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.active).to.equal(false);
+    expect(res.body.availability).to.equal("unavailable");
+  });
+}

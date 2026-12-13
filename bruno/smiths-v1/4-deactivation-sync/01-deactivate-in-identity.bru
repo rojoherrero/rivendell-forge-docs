@@ -1,0 +1,28 @@
+meta {
+  name: Deactivate Smith in Identity (triggers NATS sync)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{identityBaseUrl}}/v1/identities/{{smithId}}/deactivate
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{stewardToken}}
+}
+
+body:json {
+  {
+    "reason": "Departed to the Undying Lands"
+  }
+}
+
+tests {
+  test("identity deactivated (200)", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.status).to.equal("deactivated");
+  });
+}

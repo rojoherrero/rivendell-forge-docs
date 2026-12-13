@@ -1,0 +1,18 @@
+meta {
+  name: Healthz
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{smithsBaseUrl}}/healthz
+  body: none
+  auth: none
+}
+
+tests {
+  test("smiths is alive (200)", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.status).to.equal("ok");
+  });
+}

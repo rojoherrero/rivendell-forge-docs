@@ -1,0 +1,22 @@
+meta {
+  name: Get Own Smith Profile (/v1/smiths/me)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{smithsBaseUrl}}/v1/smiths/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{smithToken}}
+}
+
+tests {
+  test("smith fetches own profile (200)", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.identity_id).to.equal(bru.getVar("smithId"));
+  });
+}

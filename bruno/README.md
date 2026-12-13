@@ -48,7 +48,24 @@ You can click **Send** top-to-bottom—or right-click the collection and click *
 4. **`4-refresh-rotation`** — Rotate refresh token, replay the old token (`401` + revokes the entire token family), confirm the newer token is now also rejected (`401`), and test idempotent logout (`204`).
 5. **`5-nats`** — Inspect `http://localhost:8222/jsz?streams=true` to see the `FORGE_IDENTITY` stream and its persisted message count.
 
-## 5. Stop Everything
+## 5. Run the Smiths Service (Slice 2 — Rust) & Cross-Service Flow
+
+To test the end-to-end **Go (`identity`) → NATS JetStream (Protobuf) → Rust (`smiths`)** flow, keep Postgres, NATS, and `identity` running, then start `smiths` in another terminal:
+
+```bash
+cd /home/serohe/repos/rivendell-project/rivendell-forge-smiths
+cargo run
+```
+
+Open **`bruno/smiths-v1`** (select the **`local`** environment) and run folders `1` → `5`:
+
+1. **`1-system`** — `healthz` and `readyz` on `http://localhost:8082`.
+2. **`2-onboarding-flow`** — Login as Elrond (`identity`), create Celebrimbor (`smith`), verify auto-provisioning in `smiths`, enrich rank/specialties/bio via `PATCH`, and filter active `mithril_work` smiths.
+3. **`3-smith-self-service`** — Login as Celebrimbor, fetch `/v1/smiths/me`, update own availability to `forging`, and confirm regular smiths receive `403` on `PATCH`.
+4. **`4-deactivation-sync`** — Deactivate Celebrimbor in `identity`, confirm `smiths` marks the profile inactive/unavailable via NATS, and verify updates to inactive smiths fail with `409`.
+5. **`5-nats`** — Inspect `http://localhost:8222/jsz?streams=true` to see both `FORGE_IDENTITY` and `FORGE_SMITHS`.
+
+## 6. Stop Everything
 
 1. Press `Ctrl+C` in the terminal running `go run ./cmd/identity`.
 2. Stop Postgres and NATS:

@@ -1,0 +1,26 @@
+meta {
+  name: Verify Auto-Provisioned Smith Profile
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{smithsBaseUrl}}/v1/smiths/{{smithId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{stewardToken}}
+}
+
+tests {
+  test("smith profile auto-provisioned from NATS event", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.identity_id).to.equal(bru.getVar("smithId"));
+    expect(res.body.display_name).to.equal("Celebrimbor");
+    expect(res.body.rank).to.equal("journeyman");
+    expect(res.body.availability).to.equal("available");
+    expect(res.body.active).to.equal(true);
+  });
+}
