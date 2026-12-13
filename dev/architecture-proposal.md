@@ -33,6 +33,7 @@ flowchart LR
 | **Reliability** | JetStream durable acks + `processed_events` idempotency in Slices 1–2; Transactional Outbox in Slice 2.5 | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **Observability** | Direct local ports, structured JSON logs, `/healthz` & `/readyz` in Slices 1–2; Gateway + OpenTelemetry in Slice 3 | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **AI workflow** | Spec-driven (`AGENTS.md`, Slice Specs, contracts, ADRs, short post-slice retros) | [AGENTS.md](../AGENTS.md) |
+| **Service internals** | Pragmatic Hexagonal (Ports & Adapters) + `UnitOfWork` port (Go closure / Rust `TxScope`) | [ADR 0005](../docs/adr/0005-service-internal-architecture.md) |
 
 ---
 

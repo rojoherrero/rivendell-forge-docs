@@ -10,6 +10,7 @@ This directory records key architectural decisions made for the Forge of Rivende
 | [0002](0002-polyrepo-and-contracts.md) | Polyrepo Topology, Protobuf (Buf), and REST/OpenAPI | Accepted |
 | [0003](0003-auth-and-workforce-boundary.md) | Dedicated Identity Service and Event-Driven Smiths Workforce | Accepted |
 | [0004](0004-local-infra-and-messaging-reliability.md) | Local Infrastructure, Schema Isolation, and Messaging Reliability | Accepted |
+| [0005](0005-service-internal-architecture.md) | Pragmatic Hexagonal Architecture and Unit of Work | Accepted |
 
 ## Status Lifecycle
 
