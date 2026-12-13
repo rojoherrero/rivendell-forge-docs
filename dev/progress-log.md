@@ -98,6 +98,10 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - Added `/materials` (**Materials Vault** catalog, rarity & low-stock indicators, staff reservations tab, create/restock/adjust modals, append-only stock movement ledger drawer) and live **Materials (Swift)** dot in the sidebar service health pill.
   - Verified `make typecheck`, `make lint`, `make test` (4/4 Vitest + RTL tests), `make build`, and full 7-container Compose E2E on `http://localhost:8080` (`postgres`, `nats`, `identity`, `smiths`, `materials`, `web`, `gateway`) including `infra/logs/materials-YYYY-MM-DD.log`.
 
-### Next Up — Slice 4 (Commissions Service)
-1. Design and build **`commissions`** (invoking `materials` synchronously over internal gRPC `:9093` to atomically check/reserve/consume raw materials, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`).
-2. *(Optional polish)* Pin a dev `JWT_SIGNING_PRIVATE_KEY` in `compose.yml` (or mirror `materials`'s rate-limited JWKS refresh-on-mismatch in `smiths`) so restarting `identity` alone never invalidates `smiths`'s cached key.
+### Next Up — Slice 4 (Refactoring, Code Quality & Unit Test Coverage)
+Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) — includes a uniform JaCoCo-equivalent **`make coverage`** HTML + LCOV report in every repo:
+- **Slice 4.1:** Refactor, add `@vitest/coverage-v8` (`make coverage`), & expand unit tests for **`rivendell-forge-web`** (React/TS)
+- **Slice 4.2:** Refactor, add `swift test --enable-code-coverage` + `llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-materials`** (Swift 6)
+- **Slice 4.3:** Refactor, add `go test -coverprofile` + HTML (`make coverage`), & expand unit tests for **`rivendell-forge-identity`** (Go)
+- **Slice 4.4:** Refactor, add `cargo-llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-smiths`** (Rust)
+- *(Then Slice 5 — Commissions)* Design and build **`commissions`** (invoking `materials` synchronously over internal gRPC `:9093`, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`).

@@ -76,10 +76,17 @@ flowchart LR
 - [x] Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP → structured JSON logs → NATS `EventMetadata`
 - [x] Add **Materials** (`rivendell-forge-materials` in Swift 6 with internal gRPC `:9093` per ADR 0008 & ADR 0010, Transactional Outbox → `FORGE_MATERIALS`, Reservation TTL Sweeper, and Materials Vault UI in `rivendell-forge-web`)
 
-### Slice 4 — Commissions Service (`commissions`)
+### Slice 4 — Refactoring, Code Quality & Unit Test Coverage *(Next)*
+Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) (zero contract/behavior regressions, plus uniform `make coverage` HTML/LCOV JaCoCo-equivalent reporting in every repo):
+- [ ] **Slice 4.1 — `rivendell-forge-web` (React/TS):** Add `@vitest/coverage-v8` (`make coverage`), split oversized page components, flatten JSX nesting, and expand unit/component test coverage
+- [ ] **Slice 4.2 — `rivendell-forge-materials` (Swift 6):** Add `swift test --enable-code-coverage` + `llvm-cov` (`make coverage`), split `MaterialsService`, `PostgresUnitOfWork`, HTTP & gRPC adapters, flatten closures, and expand Swift unit tests
+- [ ] **Slice 4.3 — `rivendell-forge-identity` (Go):** Add `go test -coverprofile` + `go tool cover -html` (`make coverage`), split HTTP handlers & Postgres repositories, flatten service guards, and expand unit tests
+- [ ] **Slice 4.4 — `rivendell-forge-smiths` (Rust):** Add `cargo-llvm-cov` (`make coverage`), flatten `consumer.rs`, split `outbox.rs`, tidy services (plus JWKS refresh-on-mismatch), and expand Rust unit tests
+
+### Slice 5 — Commissions Service (`commissions`)
 - [ ] Add **Commissions** domain service calling `materials` synchronously over internal gRPC (`:9093`) for atomic material reservations, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`
 
-### Slice 5 — AI Inside the Forge (`lorekeeper`)
+### Slice 6 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ### Deferred / Optional — Distributed Tracing
