@@ -139,6 +139,54 @@ paths:
           $ref: "#/components/responses/Unauthorized"
 
   /v1/identities:
+    get:
+      tags: [Identities]
+      summary: List identities with optional filters (steward only)
+      operationId: listIdentities
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter by identity status (omit to return all)
+          schema:
+            $ref: "#/components/schemas/IdentityStatus"
+        - name: role
+          in: query
+          required: false
+          description: Filter by RBAC role membership
+          schema:
+            $ref: "#/components/schemas/Role"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paginated list of matching identities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
     post:
       tags: [Identities]
       summary: Create a new identity (steward only)
@@ -339,6 +387,18 @@ components:
         deactivated_at:
           type: ["string", "null"]
           format: date-time
+
+    IdentityListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Identity"
+        total:
+          type: integer
+          minimum: 0
 
     LoginRequest:
       type: object

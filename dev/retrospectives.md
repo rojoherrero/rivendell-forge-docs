@@ -64,3 +64,19 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 ### Adjustments for Slice 3 (Gateway, Web UI & Next Domain Service)
 - Keep `X-Request-Id` / `correlation_id` propagation consistent from the API Gateway all the way through HTTP/gRPC headers, JSONL logs, and `outbox_events.correlation_id`.
 - Before writing the first Swift service (`treasury`), lock a concise Swift Baseline ADR (matching ADR 0006/0007) covering Hummingbird/Vapor, `grpc-swift-2`, Postgres migrations, `LOG_DIR` daily JSONL logging, and static `musl` OCI builds.
+
+---
+
+## Slice 3 (Part 1) — Single-Origin Caddy Gateway & `rivendell-forge-web`
+
+**Date:** 2026-12-13
+
+### What Worked Really Well
+- **OpenAPI → TypeScript codegen (`openapi-typescript` + `openapi-fetch`):** Generating `src/api/gen/{identity,smiths}.d.ts` directly from `rivendell-forge-docs/openapi/` gave instant compile-time safety across every endpoint and parameter with zero hand-written DTO drift—100% symmetric with `buf generate` for Protobuf.
+- **Containerized Node 22 `Makefile` (`--userns=keep-id`):** Running `install`, `gen-api`, `typecheck`, `lint`, `test`, and `build` inside `node:22-alpine` kept the host completely free of Node/npm installations while producing host-owned files.
+- **Zero-code Caddy gateway (`:8080`):** Single-origin routing + automatic `X-Request-Id` injection took ~35 lines of `Caddyfile` with zero CORS hacks and zero coupling to custom BFF body rewriting.
+
+### Friction & Lessons Learned
+- **Go `defer pool.Close()` vs. `t.Cleanup`:** In `identity_integration_test.go`, `defer pool.Close()` ran *before* `t.Cleanup` truncate, silently leaving test rows in Postgres. Switching to `t.Cleanup(pool.Close)` before the truncate `t.Cleanup` fixed LIFO teardown order.
+- **Ephemeral Ed25519 key with static `kid` across container restarts:** When `identity` restarts without `JWT_SIGNING_PRIVATE_KEY` set, it generates a new ephemeral key under the same `kid`, causing `smiths` to keep verifying against its cached public key until TTL expiry. Pinning a dev key in `compose.yml` or refreshing JWKS on signature verification failure (rate-limited by `min_refresh_interval`) will eliminate this in Slice 3 Part 2.
+- **`openapi-fetch` captures `globalThis.fetch` at client creation:** Passing `fetch: (req) => globalThis.fetch(req)` to `createClient` ensures Vitest `vi.spyOn(globalThis, "fetch")` intercepts all calls cleanly.

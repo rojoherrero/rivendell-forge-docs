@@ -70,7 +70,19 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - Evaluated `testcontainers-go` / `testcontainers-rs` against rootless Podman (`podman.socket` disabled, SELinux Ryuk friction, dependency/compile weight, Swift asymmetry) in [dev/testcontainers-evaluation.md](testcontainers-evaluation.md) — decided to keep fast Compose integration tests for local dev and future CI `services:` containers.
 - **Retrospective:** Recorded Slice 2.5 learnings in [dev/retrospectives.md](retrospectives.md).
 
-### Next Up — Slice 3 (Forge UI, Gateway & Next Domain Service)
-1. Add API Gateway / reverse proxy (single origin, no CORS hacks) + Valkey (rate limiting / revocation denylist as needed) + lightweight Web UI plugging into our REST/OpenAPI specs.
-2. Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP/gRPC → structured JSON logs → NATS `EventMetadata`.
-3. Add the next domain service (**Commissions** or **Treasury** in **Swift** with internal gRPC per [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md)).
+### Slice 3 (Part 1) — Single-Origin Caddy Gateway & Forge Web UI *(Complete)*
+- **ADR & Spec:** Locked [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md) and [specs/003-gateway-and-web-ui.md](../specs/003-gateway-and-web-ui.md) after `/grill-me` alignment ([dev/slice-3-design.md](slice-3-design.md)).
+- **`rivendell-forge-identity` (`GET /v1/identities`):**
+  - Added steward-only paginated `GET /v1/identities` (`status`, `role`, `limit`, `offset`) to `openapi/identity-v1.yaml`, `bruno/identity-v1/3-identities/05-list-identities.bru`, `sqlc`, domain/app/HTTP layers, unit tests, and integration tests.
+  - Fixed `identity_integration_test.go` cleanup order (`t.Cleanup(pool.Close)` before truncate cleanup so `t.Cleanup` never runs against a closed pool).
+- **Caddy Gateway (`infra/caddy/Caddyfile` + `infra/compose.yml`):**
+  - Added single-origin Caddy gateway on `http://localhost:8080` injecting `X-Request-Id` when absent and routing `/v1/auth/*`, `/v1/identities*`, `/.well-known/jwks.json`, `/v1/smiths*`, `/health/{identity,smiths}`, and `/*` → `web:80`.
+- **`rivendell-forge-web` (New SHA-256 Polyrepo):**
+  - Built React 19 + TypeScript + Vite + Tailwind CSS v4 + TanStack Query app in a **Dark Elven Twilight Forge** aesthetic with containerized Node 22 `Makefile` targets (`make install`, `make gen-api`, `make typecheck`, `make lint`, `make test`, `make build`, `make dev`).
+  - Generated typed clients directly from `openapi/{identity,smiths}-v1.yaml` via `openapi-typescript` + `openapi-fetch`, with single-flight `401` → `POST /v1/auth/refresh` rotation middleware.
+  - Implemented role-aware screens: `/login`, `/smiths` (filterable Forge Roster + profile enrichment & availability drawer), `/me` (My Workbench + one-click availability switcher), `/admin/identities` (Steward Identity Console with onboard/roles/deactivate modals, last-steward `409` feedback, and async roster-sync toast), and live Go/Rust service health indicator.
+  - Verified `make typecheck`, `make lint`, `make test` (3/3 Vitest + RTL tests), `make build`, multi-stage `Containerfile` (`node:22-alpine` → `caddy:2-alpine`), and live E2E smoke test on `http://localhost:8080` (including daily JSONL logs in `infra/logs/`).
+
+### Next Up — Slice 3 (Part 2: Next Domain Service)
+1. Lock a Swift Baseline ADR and implement **`treasury`** (Swift + internal gRPC per [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md)) or **`commissions`**, then plug its OpenAPI surface into Caddy + `rivendell-forge-web`.
+2. *(Optional polish)* Pin a dev `JWT_SIGNING_PRIVATE_KEY` in `compose.yml` (or auto-refresh JWKS on signature mismatch in `smiths`) so restarting `identity` alone never invalidates `smiths`'s cached key.

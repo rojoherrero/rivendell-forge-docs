@@ -36,6 +36,7 @@ flowchart LR
 | **Service internals** | Pragmatic Hexagonal (Ports & Adapters) + `UnitOfWork` port (Go closure / Rust `TxScope`) | [ADR 0005](../docs/adr/0005-service-internal-architecture.md) |
 | **Go stack & tests** | Stdlib `net/http` + `log/slog`, `pgx/v5` + `sqlc`, embedded `goose`, unit fakes + Compose integration tests (Testcontainers later) | [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) |
 | **Rust stack & tests** | `tokio` + `axum` + `tracing` (JSON), `sqlx` (runtime + `migrate!`, `rustls`), `async-nats` + `prost` (`buf`), unit fakes + `#[ignore]` integration tests + `clippy -D warnings` | [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md) |
+| **Web UI & Gateway** | Thin Caddy reverse proxy (`:8080`, `X-Request-Id`, zero custom code) + `rivendell-forge-web` (React 19 + TS + Vite + Tailwind v4 + TanStack Query + `openapi-typescript`/`openapi-fetch`, containerized Node 22) | [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md) |
 
 ---
 
@@ -70,8 +71,8 @@ flowchart LR
 - [x] Evaluate migrating integration tests to **Testcontainers** (`testcontainers-go` / `testcontainers-rs` via rootless Podman socket) — documented in [dev/testcontainers-evaluation.md](testcontainers-evaluation.md) (deferred in favor of fast Compose integration tests)
 
 ### Slice 3 — Forge UI, Gateway & Next Domain Service
-- [ ] Add API Gateway / reverse proxy (single origin, no CORS hacks) + lightweight Web UI (exact framework TBD in Slice 3; plugs cleanly into our REST/OpenAPI specs)
-- [ ] Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP/gRPC → structured JSON logs → NATS `EventMetadata`
+- [x] Add API Gateway / reverse proxy (`infra/caddy/Caddyfile` on `:8080`, single origin, zero CORS hacks) + Forge Web UI (`rivendell-forge-web` with OpenAPI codegen, role-aware views, and Dark Elven Twilight Forge UI)
+- [x] Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP → structured JSON logs → NATS `EventMetadata`
 - [ ] Add next domain service (**Commissions** or **Treasury** in Swift with internal gRPC per ADR 0008)
 
 ### Slice 4 — AI Inside the Forge (`lorekeeper`)

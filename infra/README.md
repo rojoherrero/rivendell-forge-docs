@@ -1,18 +1,23 @@
 # Local Infrastructure (`infra/`)
 
-Shared Podman Compose setup for running **PostgreSQL** (`postgres:17-alpine`) and **NATS JetStream** (`nats:2-scratch`), plus microservices as their sibling repositories are added.
+Shared Podman Compose setup for running **PostgreSQL** (`postgres:17-alpine`), **NATS JetStream** (`nats:2-scratch`), the microservices (`identity`, `smiths`), **Forge Web UI** (`web`), and the single-origin **Caddy Gateway** (`http://localhost:8080`).
 
 ## Quickstart
 
 ```bash
 cd infra
 cp .env.example .env   # optional — compose.yml has local defaults
-podman-compose up -d
+podman-compose up -d --build
+# Open http://localhost:8080 (seeded steward: elrond@rivendell.elf / mithril-steward-secret)
 ```
 
-Verify health:
+Verify health through the Gateway:
 
 ```bash
+# Service readiness probes via Caddy Gateway
+curl -s http://localhost:8080/health/identity
+curl -s http://localhost:8080/health/smiths
+
 # Postgres
 podman-compose exec postgres pg_isready -U forge_admin -d rivendell_forge
 
@@ -45,10 +50,12 @@ Application services (`identity`, `smiths`) support an optional `LOG_DIR` env va
 - `infra/logs/identity-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/smiths-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 
-Infrastructure containers (`postgres`, `nats`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
+Infrastructure containers (`postgres`, `nats`, `web`, `gateway`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
 
 - `infra/logs/postgres.log`
 - `infra/logs/nats.log`
+- `infra/logs/web.log`
+- `infra/logs/gateway.log`
 
 Useful commands:
 

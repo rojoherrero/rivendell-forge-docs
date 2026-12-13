@@ -114,6 +114,42 @@ services:
     networks:
       - rivendell_forge
 
+  web:
+    build:
+      context: ../../rivendell-forge-web
+      dockerfile: Containerfile
+      network: host
+    restart: unless-stopped
+    networks:
+      - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/web.log
+        max-size: 10mb
+
+  gateway:
+    image: docker.io/library/caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+    depends_on:
+      identity:
+        condition: service_healthy
+      smiths:
+        condition: service_healthy
+      web:
+        condition: service_started
+    networks:
+      - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/gateway.log
+        max-size: 10mb
+
 volumes:
   postgres_data:
   nats_data:
