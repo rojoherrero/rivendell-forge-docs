@@ -4,12 +4,12 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
 
 ---
 
-## 2026-12-13 — Session 1: Architecture Foundations (Slice 0) & Identity Service (Slice 1)
+## 2026-12-13 — Session 1: Architecture Foundations (Slice 0), Identity (Slice 1) & Smiths (Slice 2)
 
 ### Repositories Created & Pushed
 - **`rivendell-forge-docs`** — [github.com/rojoherrero/rivendell-forge-docs](https://github.com/rojoherrero/rivendell-forge-docs) (SHA-256 Git repo, local path: `rivendell-project/rivendell-forge-docs`)
-- **`rivendell-forge-identity`** — [github.com/rojoherrero/rivendell-forge-identity](https://github.com/rojoherrero/rivendell-forge-identity) (SHA-256 Git repo, local path: `rivendell-project/rivendell-forge-identity`)
-- **`rivendell-forge-smiths`** — [github.com/rojoherrero/rivendell-forge-smiths](https://github.com/rojoherrero/rivendell-forge-smiths) (SHA-256 Git repo, local path: `rivendell-project/rivendell-forge-smiths`)
+- **`rivendell-forge-identity`** — [github.com/rojoherrero/rivendell-forge-identity](https://github.com/rojoherrero/rivendell-forge-identity) (SHA-256 Git repo, HEAD `6c4835b`, local path: `rivendell-project/rivendell-forge-identity`)
+- **`rivendell-forge-smiths`** — [github.com/rojoherrero/rivendell-forge-smiths](https://github.com/rojoherrero/rivendell-forge-smiths) (SHA-256 Git repo, HEAD `592e56b`, local path: `rivendell-project/rivendell-forge-smiths`)
 
 ### Architectural Decisions Locked (Accepted ADRs)
 - [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md) — Polyglot **Go** + **Rust**, **PostgreSQL**, **NATS JetStream** (non-JVM).
@@ -19,6 +19,7 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
 - [ADR 0005](../docs/adr/0005-service-internal-architecture.md) — Pragmatic Hexagonal Architecture (Ports & Adapters) + `UnitOfWork` port (closure-based `WithinTx` in Go; scoped `TxScope` handle in Rust).
 - [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) — Go baseline (`net/http`, `log/slog`, `pgx/v5`, `sqlc`, embedded `goose` migrations), fast in-memory unit tests + `//go:build integration` Compose tests (Testcontainers tracked for Slice 2.5).
 - [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md) — Rust baseline (`tokio`, `axum`, `tower-http`, `tracing` JSON, `sqlx` runtime queries + embedded `sqlx::migrate!` with `rustls`, `async-nats` + `prost` via `buf generate`, `reqwest` `rustls` for JWKS caching, `thiserror`/`anyhow`, unit fakes + `#[ignore]` integration tests, `rust:alpine` `musl` → `distroless/static-debian12:nonroot`).
+- [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) — Three-protocol boundary: REST/JSON external, NATS JetStream Protobuf default async, gRPC Protobuf (`proto/forge/<domain>/v1/service.proto`) for shallow internal sync RPC (`grpc-go`, `tonic`, `grpc-swift-2`), designating **`treasury`** as a planned **Swift** service.
 
 ### Deliverables Completed & Verified
 - **Contracts & Specs:**
@@ -26,7 +27,7 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - [openapi/identity-v1.yaml](../openapi/identity-v1.yaml) (OpenAPI 3.1)
   - [proto/forge/common/v1/envelope.proto](../proto/forge/common/v1/envelope.proto) & [proto/forge/identity/v1/events.proto](../proto/forge/identity/v1/events.proto) — passed `buf lint` via `docker.io/bufbuild/buf:latest` with zero warnings.
 - **Local Infrastructure (`infra/`):**
-  - [infra/compose.yml](../infra/compose.yml) with `postgres:17-alpine`, `nats:2-scratch` (JetStream), and `identity` service entry.
+  - [infra/compose.yml](../infra/compose.yml) with `postgres:17-alpine`, `nats:2-scratch` (JetStream), `identity` (`:8081`), and `smiths` (`:8082`) wired together with healthchecks.
   - [infra/postgres/init/01-init-schemas.sh](../infra/postgres/init/01-init-schemas.sh) — smoke-tested schema & role isolation (`identity_user` and `smiths_user` cannot touch each other's schemas or `public`).
 - **Slice 1 — `rivendell-forge-identity` (Go):**
   - Implemented full Hexagonal + `UnitOfWork` service (`cmd/identity`, `internal/domain`, `internal/app`, `internal/adapter/{crypto,http,nats,postgres}`).
@@ -50,4 +51,4 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
 1. Introduce the **Transactional Outbox** (`outbox_events` + background relay with `FOR UPDATE SKIP LOCKED`) in both `rivendell-forge-identity` (Go) and `rivendell-forge-smiths` (Rust) inside their existing `UnitOfWork` ports.
 2. Add dead-letter / poison-message handling tests on NATS JetStream.
 3. Evaluate migrating integration tests to **Testcontainers** (`testcontainers-go` / `testcontainers-rs` via rootless Podman socket) for self-contained local & CI runs.
-4. *(Slice 3 ahead)* API Gateway + Valkey (rate limiting / revocation denylist) + OpenTelemetry tracing + persistent non-JVM log aggregation (VictoriaLogs or Loki) + Web UI (TypeScript + Rust/WASM).
+4. *(Slice 3+ ahead)* API Gateway + Valkey (rate limiting / revocation denylist) + OpenTelemetry tracing + persistent non-JVM log aggregation (VictoriaLogs or Loki) + Web UI (TypeScript + Rust/WASM) + next domain services (`commissions`, `treasury` in **Swift** with internal gRPC per ADR 0008).
