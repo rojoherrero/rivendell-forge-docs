@@ -89,7 +89,10 @@ Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) (zero 
 ### Slice 6 — Treasury / Billing Service (`treasury`)
 - [ ] Add **Treasury / Billing** domain service (Go, Rust, or Swift) to collect money for commissions: pricing/invoices, deposits & final payments, refunds/voids, payment ledger, NATS integration with `commissions` (e.g. `CommissionQuoted` → `PaymentCollected` / `DepositPaid`), and Billing views in `rivendell-forge-web`
 
-### Slice 7 — AI Inside the Forge (`lorekeeper`)
+### Slice 7 — Procurement / Suppliers Service (`procurement`)
+- [ ] Add **Procurement** domain service (Go, Rust, or Swift) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders in `rivendell-forge-web`
+
+### Slice 8 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ### Deferred / Optional — Distributed Tracing
