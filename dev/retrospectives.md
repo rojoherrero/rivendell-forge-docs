@@ -80,3 +80,18 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 - **Go `defer pool.Close()` vs. `t.Cleanup`:** In `identity_integration_test.go`, `defer pool.Close()` ran *before* `t.Cleanup` truncate, silently leaving test rows in Postgres. Switching to `t.Cleanup(pool.Close)` before the truncate `t.Cleanup` fixed LIFO teardown order.
 - **Ephemeral Ed25519 key with static `kid` across container restarts:** When `identity` restarts without `JWT_SIGNING_PRIVATE_KEY` set, it generates a new ephemeral key under the same `kid`, causing `smiths` to keep verifying against its cached public key until TTL expiry. Pinning a dev key in `compose.yml` or refreshing JWKS on signature verification failure (rate-limited by `min_refresh_interval`) will eliminate this in Slice 3 Part 2.
 - **`openapi-fetch` captures `globalThis.fetch` at client creation:** Passing `fetch: (req) => globalThis.fetch(req)` to `createClient` ensures Vitest `vi.spyOn(globalThis, "fetch")` intercepts all calls cleanly.
+
+---
+
+## Slice 3 (Part 2) — Materials Service (Swift 6) & Materials Vault UI (2026-12-13)
+
+### What Worked Well
+- **Pure Swift 6 Hexagonal stack (`Hummingbird 2` + `grpc-swift-2` + `postgres-nio`):** Compiled cleanly on the first full pass under Swift 6 strict concurrency (only one shadowed `Swift.max` call) and passed live Postgres + NATS + HTTP + `grpc-swift-2` integration tests in `0.32s`.
+- **Zero-C-dependency NATS 2.x producer in SwiftNIO:** Replacing `nats-io/nats.swift` with ~180 lines of pure SwiftNIO NATS 2.x wire protocol (`CONNECT`/`SUB`/`HPUB`/`Nats-Msg-Id`/`PubAck`) eliminated `libsodium-devel` C header dependencies across both Fedora host builds and Ubuntu `swift:6.3-noble` OCI containers.
+- **Contract-first OpenAPI + Protobuf symmetry:** Adding `openapi/materials-v1.yaml` and `proto/forge/materials/v1/{service,events}.proto` plugged cleanly into Caddy (`:8080`), Bruno, and `rivendell-forge-web` (`make gen-api`) with zero hand-written DTO drift.
+
+### Surprises & Pitfalls (Notes for Future Services)
+- **`nats-io/nats.swift` pulls in system `libsodium-devel`:** `nats.swift 0.5.0` → `nkeys.swift` → `swift-sodium` fails on Linux without `libsodium-devel` installed. For Swift services that only need JetStream publishing (or basic pub/sub), a pure SwiftNIO NATS 2.x adapter avoids native C packaging friction completely.
+- **SwiftPM `Containerfile` requires `Tests/` directory presence:** Copying only `Sources/` without `Tests/` caused SwiftPM to scan `/src` for the declared `testTarget` and fail with overlapping sources. Copying `Tests ./Tests` before `swift build -c release --product ...` keeps the target layout valid without compiling tests.
+- **`swift-service-lifecycle` graceful shutdown vs. `Task.isCancelled`:** `ServiceGroup` signals graceful shutdown *before* cancelling tasks; background loops (`OutboxRelay`, `ReservationSweeper`) must wrap their loops in `cancelWhenGracefulShutdown { ... }` so `SIGTERM` exits cleanly in milliseconds instead of hitting Podman's 10-second `SIGKILL` timeout.
+- **Async teardown in Swift tests (`defer { Task { ... } }`):** Just like Go's `defer pool.Close()` pitfall, spawning an unstructured `Task` inside `defer` races with `pgClient` shutdown and leaves test rows behind. Always `await` cleanup queries explicitly before shutting down the Postgres client.

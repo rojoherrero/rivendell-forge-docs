@@ -1,0 +1,28 @@
+meta {
+  name: List Materials
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{gatewayBaseUrl}}/v1/materials?limit=50&offset=0
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items && res.body.items.length > 0) {
+    bru.setVar("materialId", res.body.items[0].id);
+  }
+}
+
+tests {
+  test("returns materials list", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.items).to.be.an("array");
+  });
+}

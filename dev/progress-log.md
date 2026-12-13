@@ -83,6 +83,21 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - Implemented role-aware screens: `/login`, `/smiths` (filterable Forge Roster + profile enrichment & availability drawer), `/me` (My Workbench + one-click availability switcher), `/admin/identities` (Steward Identity Console with onboard/roles/deactivate modals, last-steward `409` feedback, and async roster-sync toast), and live Go/Rust service health indicator.
   - Verified `make typecheck`, `make lint`, `make test` (3/3 Vitest + RTL tests), `make build`, multi-stage `Containerfile` (`node:22-alpine` → `caddy:2-alpine`), and live E2E smoke test on `http://localhost:8080` (including daily JSONL logs in `infra/logs/`).
 
-### Next Up — Slice 3 (Part 2: Next Domain Service)
-1. Lock a Swift Baseline ADR and implement **`materials`** (Swift + internal gRPC per [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md)), then **`commissions`**, plugging their OpenAPI surfaces into Caddy + `rivendell-forge-web`.
-2. *(Optional polish)* Pin a dev `JWT_SIGNING_PRIVATE_KEY` in `compose.yml` (or auto-refresh JWKS on signature mismatch in `smiths`) so restarting `identity` alone never invalidates `smiths`'s cached key.
+### Slice 3 (Part 2) — Materials Service (`rivendell-forge-materials`, Swift 6) & Materials Vault UI *(Complete)*
+- **Naming, ADR & Contracts:**
+  - Renamed bounded context from `treasury` → `materials` across all architecture docs and ADRs for domain clarity (raw forging inventory, no payments).
+  - Locked [ADR 0010](../docs/adr/0010-swift-service-stack-and-testing.md) and [specs/004-materials-service.md](../specs/004-materials-service.md) after `/grill-me` alignment ([dev/materials-design.md](materials-design.md)).
+  - Authored `proto/forge/materials/v1/{service,events}.proto` (`buf lint` clean), `openapi/materials-v1.yaml`, and `bruno/materials-v1/` (REST + gRPC collection).
+  - Updated `infra/postgres/init/01-init-schemas.sh` (`materials` schema + `materials_user`), `infra/caddy/Caddyfile` (`/v1/materials*`, `/health/materials`), `infra/compose.yml`, and `infra/README.md`.
+- **`rivendell-forge-materials` (New SHA-256 Polyrepo — Swift 6):**
+  - Built Hexagonal Swift 6 service using **Hummingbird 2** (`:8083`), **`grpc-swift-2`** (`:9093`), **`postgres-nio`**, **`swift-service-lifecycle`** (`ServiceGroup`), **`swift-crypto`** (stateless Ed25519 JWKS verification with rate-limited refresh on signature mismatch), and a zero-C-dependency pure **SwiftNIO NATS 2.x** JetStream producer (`HPUB` + `Nats-Msg-Id` + `PubAck` verification).
+  - Implemented materialized counters (`available_qty`, `reserved_qty`), append-only `stock_movements` audit ledger, deadlock-safe sorted-UUID `FOR UPDATE` atomic reservations with `reservation_key` idempotency, `OutboxRelay` (`FOR UPDATE SKIP LOCKED` → `FORGE_MATERIALS`), `ReservationSweeper` (optional `expires_at` TTL), `LOG_DIR` daily UTC JSONL logging (`materials-YYYY-MM-DD.log`), and opt-in `SEED_DEFAULT_MATERIALS=true` (6 Middle-earth materials).
+  - Verified Swift 6 strict-concurrency unit tests (6/6 in `0.003s`), live Postgres + NATS + Hummingbird + `grpc-swift-2` integration tests (`0.32s`), `cancelWhenGracefulShutdown` `SIGTERM` handling in `OutboxRelay` & `ReservationSweeper`, deterministic integration test teardown, and multi-stage `Containerfile` (`swift:6.3-noble` → `swift:6.3-noble-slim`, UID `65532` non-root).
+- **`rivendell-forge-web` (Materials Vault UI):**
+  - Regenerated typed OpenAPI clients (`src/api/gen/materials.d.ts`) via `make gen-api`.
+  - Added `/materials` (**Materials Vault** catalog, rarity & low-stock indicators, staff reservations tab, create/restock/adjust modals, append-only stock movement ledger drawer) and live **Materials (Swift)** dot in the sidebar service health pill.
+  - Verified `make typecheck`, `make lint`, `make test` (4/4 Vitest + RTL tests), `make build`, and full 7-container Compose E2E on `http://localhost:8080` (`postgres`, `nats`, `identity`, `smiths`, `materials`, `web`, `gateway`) including `infra/logs/materials-YYYY-MM-DD.log`.
+
+### Next Up — Slice 3 (Part 3: Commissions Service)
+1. Design and build **`commissions`** (invoking `materials` synchronously over internal gRPC `:9093` to atomically check/reserve/consume raw materials, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`).
+2. *(Optional polish)* Pin a dev `JWT_SIGNING_PRIVATE_KEY` in `compose.yml` (or mirror `materials`'s rate-limited JWKS refresh-on-mismatch in `smiths`) so restarting `identity` alone never invalidates `smiths`'s cached key.

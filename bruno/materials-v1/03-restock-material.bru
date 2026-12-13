@@ -1,0 +1,30 @@
+meta {
+  name: Restock Material
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{gatewayBaseUrl}}/v1/materials/{{materialId}}/adjustments
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "movement_type": "restock",
+    "delta": 5,
+    "reason": "Shipment arrived from Khazad-dum"
+  }
+}
+
+tests {
+  test("restocks material", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.available_qty).to.be.at.least(5);
+  });
+}

@@ -28,6 +28,10 @@
 		reverse_proxy smiths:8082
 	}
 
+	handle /v1/materials* {
+		reverse_proxy materials:8083
+	}
+
 	handle /health/identity {
 		rewrite * /readyz
 		reverse_proxy identity:8081
@@ -36,6 +40,11 @@
 	handle /health/smiths {
 		rewrite * /readyz
 		reverse_proxy smiths:8082
+	}
+
+	handle /health/materials {
+		rewrite * /readyz
+		reverse_proxy materials:8083
 	}
 
 	handle {

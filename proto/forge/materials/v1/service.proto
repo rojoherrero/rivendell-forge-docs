@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package forge.materials.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Status of a stock reservation held by the Materials service.
+enum ReservationStatus {
+  RESERVATION_STATUS_UNSPECIFIED = 0;
+  RESERVATION_STATUS_RESERVED = 1;
+  RESERVATION_STATUS_CONSUMED = 2;
+  RESERVATION_STATUS_RELEASED = 3;
+  RESERVATION_STATUS_EXPIRED = 4;
+}
+
+// A single material quantity line item in availability checks or reservations.
+message MaterialQuantity {
+  string material_id = 1;
+  int64 quantity = 2;
+}
+
+// Availability evaluation result for one material.
+message MaterialAvailabilityItem {
+  string material_id = 1;
+  int64 requested_quantity = 2;
+  int64 available_quantity = 3;
+  bool sufficient = 4;
+  bool found = 5;
+}
+
+// Reservation aggregate returned by MaterialsService RPCs.
+message Reservation {
+  string reservation_id = 1;
+  string reservation_key = 2;
+  string commission_id = 3;
+  ReservationStatus status = 4;
+  repeated MaterialQuantity items = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  string reason = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  google.protobuf.Timestamp resolved_at = 10;
+}
+
+message CheckAvailabilityRequest {
+  repeated MaterialQuantity items = 1;
+}
+
+message CheckAvailabilityResponse {
+  bool all_sufficient = 1;
+  repeated MaterialAvailabilityItem items = 2;
+}
+
+message ReserveMaterialsRequest {
+  // Caller-supplied idempotency key (e.g., "commission:<uuid>").
+  string reservation_key = 1;
+  string commission_id = 2;
+  repeated MaterialQuantity items = 3;
+  // Optional TTL in seconds; 0 or omitted means non-expiring reservation.
+  int64 ttl_seconds = 4;
+  string reason = 5;
+}
+
+message ReserveMaterialsResponse {
+  Reservation reservation = 1;
+  // True if an existing reservation with the same reservation_key was returned.
+  bool already_existed = 2;
+}
+
+message ConsumeReservationRequest {
+  string reservation_id = 1;
+  string reason = 2;
+}
+
+message ConsumeReservationResponse {
+  Reservation reservation = 1;
+}
+
+message ReleaseReservationRequest {
+  string reservation_id = 1;
+  string reason = 2;
+}
+
+message ReleaseReservationResponse {
+  Reservation reservation = 1;
+}
+
+message GetReservationRequest {
+  string reservation_id = 1;
+  string reservation_key = 2;
+}
+
+message GetReservationResponse {
+  Reservation reservation = 1;
+}
+
+// Internal synchronous RPC boundary for scarce material stock checks and atomic reservations.
+service MaterialsService {
+  rpc CheckAvailability(CheckAvailabilityRequest) returns (CheckAvailabilityResponse);
+  rpc ReserveMaterials(ReserveMaterialsRequest) returns (ReserveMaterialsResponse);
+  rpc ConsumeReservation(ConsumeReservationRequest) returns (ConsumeReservationResponse);
+  rpc ReleaseReservation(ReleaseReservationRequest) returns (ReleaseReservationResponse);
+  rpc GetReservation(GetReservationRequest) returns (GetReservationResponse);
+}

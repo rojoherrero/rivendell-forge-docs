@@ -1,0 +1,627 @@
+openapi: 3.1.0
+info:
+  title: Rivendell Forge — Materials Service API
+  version: 1.0.0
+  description: >
+    Scarce raw-material inventory ledger and reservation monitoring REST API for
+    The Forge of Rivendell. Internal atomic stock reservations are exposed over
+    gRPC (forge.materials.v1.MaterialsService).
+servers:
+  - url: http://localhost:8080
+    description: Local Caddy Gateway (single origin)
+  - url: http://localhost:8083
+    description: Local Materials service (direct)
+
+tags:
+  - name: System
+  - name: Materials
+  - name: Reservations
+
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      summary: Liveness probe
+      operationId: getHealthz
+      responses:
+        "200":
+          description: Service process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /readyz:
+    get:
+      tags: [System]
+      summary: Readiness probe (Postgres + NATS)
+      operationId: getReadyz
+      responses:
+        "200":
+          description: Service dependencies are reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: One or more dependencies are unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/materials:
+    get:
+      tags: [Materials]
+      summary: List forge materials with optional filters (any authenticated role)
+      operationId: listMaterials
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/MaterialCategory"
+        - name: rarity
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/MaterialRarity"
+        - name: low_stock
+          in: query
+          required: false
+          description: When true, return only materials where available_qty <= low_stock_threshold
+          schema:
+            type: boolean
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paginated list of materials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaterialListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Materials]
+      summary: Create a new material entry (steward or master_smith)
+      operationId: createMaterial
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMaterialRequest"
+      responses:
+        "201":
+          description: Material created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/materials/reservations:
+    get:
+      tags: [Reservations]
+      summary: List material reservations (steward, master_smith, or smith)
+      operationId: listReservations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ReservationStatus"
+        - name: commission_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paginated list of reservations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /v1/materials/{material_id}:
+    get:
+      tags: [Materials]
+      summary: Fetch a material by ID (any authenticated role)
+      operationId: getMaterial
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MaterialId"
+      responses:
+        "200":
+          description: Material details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    patch:
+      tags: [Materials]
+      summary: Update material metadata (steward or master_smith)
+      operationId: updateMaterial
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MaterialId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMaterialRequest"
+      responses:
+        "200":
+          description: Updated material
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/materials/{material_id}/adjustments:
+    post:
+      tags: [Materials]
+      summary: Restock or adjust available quantity (steward or master_smith)
+      operationId: adjustMaterialStock
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MaterialId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdjustStockRequest"
+      responses:
+        "200":
+          description: Stock adjusted and ledger movement recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/materials/{material_id}/movements:
+    get:
+      tags: [Materials]
+      summary: List append-only stock movement audit log for a material (steward, master_smith, or smith)
+      operationId: listMaterialMovements
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MaterialId"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paginated stock movement ledger (newest first)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovementListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    MaterialId:
+      name: material_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Validation or malformed request error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing, invalid, or expired Bearer JWT
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Authenticated caller lacks required role
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Domain conflict (e.g., duplicate material code or insufficient stock)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        request_id:
+          type: string
+
+    MaterialCategory:
+      type: string
+      enum: [metal, wood, gem, reagent]
+
+    MaterialUnit:
+      type: string
+      enum: [ingot, bar, plank, gram, shard]
+
+    MaterialRarity:
+      type: string
+      enum: [common, rare, legendary]
+
+    MovementType:
+      type: string
+      enum: [restock, adjustment, reserve, release, consume, expire]
+
+    ReservationStatus:
+      type: string
+      enum: [reserved, consumed, released, expired]
+
+    Material:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - category
+        - unit
+        - rarity
+        - available_qty
+        - reserved_qty
+        - low_stock_threshold
+        - low_stock
+        - notes
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/MaterialCategory"
+        unit:
+          $ref: "#/components/schemas/MaterialUnit"
+        rarity:
+          $ref: "#/components/schemas/MaterialRarity"
+        available_qty:
+          type: integer
+          minimum: 0
+        reserved_qty:
+          type: integer
+          minimum: 0
+        low_stock_threshold:
+          type: integer
+          minimum: 0
+        low_stock:
+          type: boolean
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    MaterialListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Material"
+        total:
+          type: integer
+          minimum: 0
+
+    CreateMaterialRequest:
+      type: object
+      required: [code, name, category, unit, rarity]
+      properties:
+        code:
+          type: string
+          minLength: 2
+          maxLength: 64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        category:
+          $ref: "#/components/schemas/MaterialCategory"
+        unit:
+          $ref: "#/components/schemas/MaterialUnit"
+        rarity:
+          $ref: "#/components/schemas/MaterialRarity"
+        initial_qty:
+          type: integer
+          minimum: 0
+          default: 0
+        low_stock_threshold:
+          type: integer
+          minimum: 0
+          default: 5
+        notes:
+          type: string
+          maxLength: 500
+          default: ""
+
+    UpdateMaterialRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        rarity:
+          $ref: "#/components/schemas/MaterialRarity"
+        low_stock_threshold:
+          type: integer
+          minimum: 0
+        notes:
+          type: string
+          maxLength: 500
+
+    AdjustStockRequest:
+      type: object
+      required: [movement_type, delta, reason]
+      properties:
+        movement_type:
+          type: string
+          enum: [restock, adjustment]
+        delta:
+          type: integer
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 256
+
+    StockMovement:
+      type: object
+      required:
+        - id
+        - material_id
+        - movement_type
+        - delta_available
+        - delta_reserved
+        - reason
+        - created_at
+      properties:
+        id:
+          type: integer
+        material_id:
+          type: string
+          format: uuid
+        movement_type:
+          $ref: "#/components/schemas/MovementType"
+        delta_available:
+          type: integer
+        delta_reserved:
+          type: integer
+        reservation_id:
+          type: ["string", "null"]
+          format: uuid
+        actor_id:
+          type: ["string", "null"]
+          format: uuid
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    StockMovementListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockMovement"
+        total:
+          type: integer
+          minimum: 0
+
+    ReservationItem:
+      type: object
+      required: [material_id, quantity]
+      properties:
+        material_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+
+    Reservation:
+      type: object
+      required:
+        - id
+        - reservation_key
+        - commission_id
+        - status
+        - items
+        - reason
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        reservation_key:
+          type: string
+        commission_id:
+          type: string
+        status:
+          $ref: "#/components/schemas/ReservationStatus"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservationItem"
+        expires_at:
+          type: ["string", "null"]
+          format: date-time
+        reason:
+          type: string
+        created_by:
+          type: ["string", "null"]
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: ["string", "null"]
+          format: date-time
+
+    ReservationListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reservation"
+        total:
+          type: integer
+          minimum: 0

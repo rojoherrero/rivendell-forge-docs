@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package forge.materials.v1;
+
+import "forge/common/v1/envelope.proto";
+import "forge/materials/v1/service.proto";
+
+// Classification of raw forge materials.
+enum MaterialCategory {
+  MATERIAL_CATEGORY_UNSPECIFIED = 0;
+  MATERIAL_CATEGORY_METAL = 1;
+  MATERIAL_CATEGORY_WOOD = 2;
+  MATERIAL_CATEGORY_GEM = 3;
+  MATERIAL_CATEGORY_REAGENT = 4;
+}
+
+// Measurement unit for material stock.
+enum MaterialUnit {
+  MATERIAL_UNIT_UNSPECIFIED = 0;
+  MATERIAL_UNIT_INGOT = 1;
+  MATERIAL_UNIT_BAR = 2;
+  MATERIAL_UNIT_PLANK = 3;
+  MATERIAL_UNIT_GRAM = 4;
+  MATERIAL_UNIT_SHARD = 5;
+}
+
+// Scarcity tier of a forge material.
+enum MaterialRarity {
+  MATERIAL_RARITY_UNSPECIFIED = 0;
+  MATERIAL_RARITY_COMMON = 1;
+  MATERIAL_RARITY_RARE = 2;
+  MATERIAL_RARITY_LEGENDARY = 3;
+}
+
+// Published to subject: forge.materials.v1.created
+message MaterialCreated {
+  forge.common.v1.EventMetadata metadata = 1;
+  string material_id = 2;
+  string code = 3;
+  string name = 4;
+  MaterialCategory category = 5;
+  MaterialUnit unit = 6;
+  MaterialRarity rarity = 7;
+  int64 initial_quantity = 8;
+  int64 low_stock_threshold = 9;
+}
+
+// Published to subject: forge.materials.v1.stock_adjusted
+message MaterialStockAdjusted {
+  forge.common.v1.EventMetadata metadata = 1;
+  string material_id = 2;
+  string code = 3;
+  string movement_type = 4;
+  int64 delta_available = 5;
+  int64 available_after = 6;
+  string reason = 7;
+}
+
+// Published to subject: forge.materials.v1.reserved
+message MaterialsReserved {
+  forge.common.v1.EventMetadata metadata = 1;
+  string reservation_id = 2;
+  string reservation_key = 3;
+  string commission_id = 4;
+  repeated MaterialQuantity items = 5;
+}
+
+// Published to subject: forge.materials.v1.released
+message MaterialsReleased {
+  forge.common.v1.EventMetadata metadata = 1;
+  string reservation_id = 2;
+  string commission_id = 3;
+  repeated MaterialQuantity items = 4;
+  string reason = 5;
+  bool expired = 6;
+}
+
+// Published to subject: forge.materials.v1.consumed
+message MaterialsConsumed {
+  forge.common.v1.EventMetadata metadata = 1;
+  string reservation_id = 2;
+  string commission_id = 3;
+  repeated MaterialQuantity items = 4;
+  string reason = 5;
+}
+
+// Published to subject: forge.materials.v1.low_stock_detected
+message LowStockDetected {
+  forge.common.v1.EventMetadata metadata = 1;
+  string material_id = 2;
+  string code = 3;
+  string name = 4;
+  int64 available_quantity = 5;
+  int64 low_stock_threshold = 6;
+}
