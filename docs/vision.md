@@ -31,6 +31,6 @@ The Forge of Rivendell crafts and reforges legendary arms, armor, and artifacts 
 1. **Identity (`identity`, Go — Slice 1):** Authentication (Argon2id), short-lived Ed25519 Access JWTs + JWKS, revocable DB-backed Refresh Tokens, RBAC roles, and identity lifecycle events.
 2. **Smiths / Workforce (`smiths`, Rust — Slice 2):** Forge worker roster, specialties, ranks, and availability; auto-provisioned and deactivated via Identity NATS events and enriched via REST API.
 3. **Commissions *(Planned — Slice 3+)*:** Patron order intake, skill/material coordination, and lifecycle tracking.
-4. **Treasury *(Planned)*:** Scarce material ledger and atomic reservations.
+4. **Treasury (`treasury`, Swift — *Planned*):** Scarce material ledger and atomic reservations (exposing internal gRPC per ADR 0008 + lightweight REST).
 5. **Workshop *(Planned)*:** Furnace/smith scheduling and forging stage state machine.
 6. **Lorekeeper *(Planned AI Service)*:** AI-powered schematic search (`pgvector`) and commission/forging advisor.
