@@ -16,7 +16,7 @@ flowchart LR
 
     Identity -- "Protobuf (Buf): IdentityCreated / RolesUpdated / Deactivated" --> NATS["NATS JetStream"]
     NATS -- "Durable Consumer + processed_events idempotency" --> Smiths
-    Smiths -- "Protobuf (Buf): SmithProvisioned / AvailabilityChanged" --> NATS
+    Smiths -- "Protobuf (Buf): SmithOnboarded / ProfileUpdated / AvailabilityChanged / Deactivated" --> NATS
 ```
 
 ### Summary of Locked Decisions
@@ -56,13 +56,13 @@ flowchart LR
 - [x] Publish `IdentityCreated`, `IdentityRolesUpdated`, `IdentityDeactivated` events to NATS JetStream
 - [x] Automated unit & integration tests + brief AI retrospective in `dev/retrospectives.md`
 
-### Slice 2 — `rivendell-forge-smiths` (Rust)
-- [ ] Write **Slice 2 Spec** (`specs/002-smiths-service.md`), `openapi/smiths-v1.yaml`, and `forge/smiths/v1/events.proto`
-- [ ] Scaffold Rust (`axum` + `sqlx` + `async-nats` + `prost`) repo with `buf generate`
-- [ ] Implement stateless Ed25519 JWT verification via `identity` JWKS + RBAC extractors
-- [ ] Implement idempotent JetStream consumer (`processed_events` table in `smiths` schema) for auto-provisioning and deactivating smiths
-- [ ] Implement Smiths REST API (enrich specialties, forge rank, availability, list/filter available smiths)
-- [ ] End-to-end verification (Go `identity` → NATS → Rust `smiths`) + brief AI retrospective
+### Slice 2 — `rivendell-forge-smiths` (Rust) *(Complete)*
+- [x] Write **Slice 2 Spec** (`specs/002-smiths-service.md`), `openapi/smiths-v1.yaml`, and `forge/smiths/v1/events.proto`
+- [x] Scaffold Rust (`axum` + `sqlx` + `async-nats` + `prost`) repo with `buf generate`
+- [x] Implement stateless Ed25519 JWT verification via `identity` JWKS + RBAC extractors
+- [x] Implement idempotent JetStream consumer (`processed_events` table in `smiths` schema) for auto-provisioning and deactivating smiths
+- [x] Implement Smiths REST API (enrich specialties, forge rank, availability, list/filter available smiths)
+- [x] End-to-end verification (Go `identity` → NATS → Rust `smiths`) + brief AI retrospective
 
 ### Slice 2.5 — Reliability & Test Hardening
 - [ ] Introduce **Transactional Outbox** in `identity` (and `smiths`) so DB writes and NATS publishes are atomic

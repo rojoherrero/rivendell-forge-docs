@@ -24,3 +24,23 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 - Start Slice 2 in a **fresh conversation** inside `rivendell-forge-smiths` (pointing it at `rivendell-forge-docs/AGENTS.md`, ADRs, and a new `specs/002-smiths-service.md`) to test how self-contained our documentation really is.
 - Remember ADR 0005's Rust `UnitOfWork` idiom (`begin_tx() -> TxScope` with `.commit().await` / drop-to-rollback) to avoid async closure lifetime friction.
 - Add `t.Cleanup` / per-test DB cleanup from the start in Rust integration tests, and add a `bruno/smiths-v1` collection alongside `openapi/smiths-v1.yaml`.
+
+---
+
+## Slice 2 — `rivendell-forge-smiths` (Rust)
+
+**Date:** 2026-12-13
+
+### What Worked Really Well
+- **Upfront Rust Baseline (ADR 0007) + Spec 002:** Locking `tokio` + `axum` + `sqlx` runtime queries (`rustls`) + `async-nats` + `buf generate` (`neoeinstein-prost`) + scoped `UnitOfWork` (`Box<dyn SmithTx>`) meant the entire service compiled cleanly, passed all 14 unit tests, passed `clippy --all-targets -- -D warnings`, and passed the live Postgres + NATS integration test (`0.23s`) on the first run.
+- **Zero-C pure-Rust stack paid off:** Using `rustls` (`ring`) and runtime `sqlx` queries avoided OpenSSL/`libpq` cross-linking issues and produced a **9.03 MB** non-root `distroless/static` container image.
+- **Cross-service Bruno suite (`bruno/smiths-v1`):** Walking end-to-end from Go `identity` → NATS JetStream → Rust `smiths` in one Bruno collection made verifying real cross-language Protobuf + Ed25519 JWKS behavior immediate and repeatable.
+
+### Friction & Lessons Learned
+- **Alpine `musl` static linking + proc-macros:** Setting global `RUSTFLAGS="-C target-feature=+crt-static"` breaks proc-macro `.so` loading (`async-trait`). Using `--target x86_64-unknown-linux-musl` with `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C target-feature=+crt-static"` cleanly separates host proc-macros from the static target binary.
+- **`.containerignore` consistency:** Rust requires `.containerignore` to keep `target/` out of the build context; backfilled `.containerignore` into `rivendell-forge-identity` too for consistency and cleaner layer caching.
+- **Clear Compose vs. native dev docs:** Mixing `podman-compose up -d` (which now boots all services) with `go run`/`cargo run` instructions in the same sequential guide causes port collisions (`8081`/`8082`). Highlighting `podman-compose up -d --build` as the primary path and tucking native dev behind a collapsible section made the guide unambiguous.
+
+### Adjustments for Slice 2.5 (Reliability & Test Hardening)
+- Leverage the existing Hexagonal `UnitOfWork` port in both Go (`WithinTx`) and Rust (`TxScope`) to add Transactional Outbox writes atomically without touching `domain/`.
+- Add a clean test verifying that `identity` / `smiths` recover cleanly when NATS restarts while outbox rows are pending.
