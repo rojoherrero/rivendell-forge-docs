@@ -1,0 +1,22 @@
+meta {
+  name: Get Current Caller (/v1/auth/me)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/auth/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns authenticated steward", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.roles).to.include("steward");
+  });
+}

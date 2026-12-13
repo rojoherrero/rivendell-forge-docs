@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "Rivendell Forge — Identity (v1)",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

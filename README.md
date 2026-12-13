@@ -17,10 +17,11 @@ Central documentation, contracts, and local-infrastructure hub for **The Forge o
 ├── docs/
 │   ├── vision.md              # Domain vision, roles & ubiquitous language
 │   └── adr/                   # Architecture Decision Records
-├── specs/                     # Concise vertical-slice specifications (planned)
-├── proto/                     # Shared Protobuf event contracts managed with Buf (planned)
-├── openapi/                   # REST/JSON OpenAPI specs per service (planned)
-├── infra/                     # Shared local Docker/Podman Compose (Postgres + NATS) (planned)
+├── specs/                     # Concise vertical-slice specifications
+├── proto/                     # Shared Protobuf event contracts managed with Buf
+├── openapi/                   # REST/JSON OpenAPI specs per service
+├── bruno/                     # Native Bruno API collections & manual test recipes
+├── infra/                     # Shared local Podman Compose (Postgres + NATS)
 └── dev/                       # Active working proposals, checklists & AI retrospectives
 ```
 

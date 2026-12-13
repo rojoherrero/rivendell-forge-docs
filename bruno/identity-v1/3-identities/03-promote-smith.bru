@@ -1,0 +1,28 @@
+meta {
+  name: Promote Smith to Master Smith
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/v1/identities/{{smithId}}/roles
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "roles": ["master_smith"]
+  }
+}
+
+tests {
+  test("role updated to master_smith", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.roles).to.include("master_smith");
+  });
+}

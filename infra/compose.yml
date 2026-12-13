@@ -38,24 +38,41 @@ services:
       - rivendell_forge
 
   # ---------------------------------------------------------------------------
-  # Microservices — uncomment as each sibling repository is created under ../..
+  # Microservices — built from sibling repositories under rivendell-project/
   # ---------------------------------------------------------------------------
-  # identity:
-  #   build:
-  #     context: ../../rivendell-forge-identity
-  #     dockerfile: Containerfile
-  #   ports:
-  #     - "8081:8081"
-  #   depends_on:
-  #     - postgres
-  #     - nats
-  #   networks:
-  #     - rivendell_forge
-  #
+  identity:
+    build:
+      context: ../../rivendell-forge-identity
+      dockerfile: Containerfile
+      network: host
+    restart: unless-stopped
+    environment:
+      PORT: "8081"
+      DATABASE_URL: postgres://${IDENTITY_DB_USER:-identity_user}:${IDENTITY_DB_PASSWORD:-identity_dev_pass}@postgres:5432/${POSTGRES_DB:-rivendell_forge}?sslmode=disable
+      NATS_URL: nats://nats:4222
+      BOOTSTRAP_STEWARD_EMAIL: ${BOOTSTRAP_STEWARD_EMAIL:-elrond@rivendell.elf}
+      BOOTSTRAP_STEWARD_NAME: ${BOOTSTRAP_STEWARD_NAME:-Elrond}
+      BOOTSTRAP_STEWARD_PASSWORD: ${BOOTSTRAP_STEWARD_PASSWORD:-mithril-steward-secret}
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "/identity", "--healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - rivendell_forge
+
   # smiths:
   #   build:
   #     context: ../../rivendell-forge-smiths
   #     dockerfile: Containerfile
+  #     network: host
   #   ports:
   #     - "8082:8082"
   #   depends_on:

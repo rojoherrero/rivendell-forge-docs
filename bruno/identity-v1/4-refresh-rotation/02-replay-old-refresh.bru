@@ -1,0 +1,23 @@
+meta {
+  name: Replay Old Refresh Token (expect 401)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/refresh
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "refresh_token": "{{previousRefreshToken}}"
+  }
+}
+
+tests {
+  test("replayed token rejected with 401", function() {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

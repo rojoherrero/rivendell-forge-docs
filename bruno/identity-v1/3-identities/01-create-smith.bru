@@ -1,0 +1,37 @@
+meta {
+  name: Create Smith (Celebrimbor)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/identities
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "email": "celebrimbor@rivendell.elf",
+    "display_name": "Celebrimbor",
+    "password": "forging-rings-secret-123",
+    "roles": ["smith"]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("smithId", res.body.id);
+  }
+}
+
+tests {
+  test("smith created (201)", function() {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.body.id).to.be.a("string");
+  });
+}

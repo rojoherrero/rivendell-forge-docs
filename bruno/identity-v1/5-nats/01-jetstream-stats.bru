@@ -1,0 +1,17 @@
+meta {
+  name: Inspect FORGE_IDENTITY Stream Stats
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{natsMonitorUrl}}/jsz?streams=true
+  body: none
+  auth: none
+}
+
+tests {
+  test("NATS JetStream responds with 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

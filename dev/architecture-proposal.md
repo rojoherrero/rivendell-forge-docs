@@ -48,12 +48,12 @@ flowchart LR
 - [x] Write **Identity OpenAPI spec** (`openapi/identity-v1.yaml`)
 - [x] Create **Shared local Compose** (`infra/compose.yml` + Postgres init SQL for `identity` & `smiths` schemas/roles + NATS JetStream)
 
-### Slice 1 — `rivendell-forge-identity` (Go)
-- [ ] Scaffold Go service repo with local `buf generate` against `rivendell-forge-docs/proto/`
-- [ ] Implement Postgres migrations (`identity` schema: users, roles, refresh_tokens)
-- [ ] Implement Argon2id auth, Ed25519 JWT signing + `/.well-known/jwks.json`, refresh/logout rotation & revocation
-- [ ] Publish `IdentityCreated`, `IdentityRolesUpdated`, `IdentityDeactivated` events to NATS JetStream
-- [ ] Automated unit & integration tests + brief AI retrospective in `dev/retrospectives.md`
+### Slice 1 — `rivendell-forge-identity` (Go) *(Complete)*
+- [x] Scaffold Go service repo with local `buf generate` against `rivendell-forge-docs/proto/`
+- [x] Implement Postgres migrations (`identity` schema: users, roles, refresh_tokens)
+- [x] Implement Argon2id auth, Ed25519 JWT signing + `/.well-known/jwks.json`, refresh/logout rotation & revocation
+- [x] Publish `IdentityCreated`, `IdentityRolesUpdated`, `IdentityDeactivated` events to NATS JetStream
+- [x] Automated unit & integration tests + brief AI retrospective in `dev/retrospectives.md`
 
 ### Slice 2 — `rivendell-forge-smiths` (Rust)
 - [ ] Write **Slice 2 Spec** (`specs/002-smiths-service.md`), `openapi/smiths-v1.yaml`, and `forge/smiths/v1/events.proto`

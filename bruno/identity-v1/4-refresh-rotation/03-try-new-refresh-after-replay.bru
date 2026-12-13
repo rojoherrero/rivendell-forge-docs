@@ -1,0 +1,23 @@
+meta {
+  name: Try New Refresh Token After Replay (expect 401)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/refresh
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "refresh_token": "{{refreshToken}}"
+  }
+}
+
+tests {
+  test("entire token family revoked (401)", function() {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

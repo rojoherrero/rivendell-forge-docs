@@ -21,10 +21,11 @@ curl -s http://localhost:8222/healthz
 curl -s http://localhost:8222/jsz
 ```
 
-Reset data volumes (re-runs Postgres init scripts):
+Reset data volumes (re-runs Postgres init scripts; `podman-compose down -v` may keep named volumes):
 
 ```bash
-podman-compose down -v
+podman-compose down
+podman volume rm rivendell-forge_postgres_data rivendell-forge_nats_data
 podman-compose up -d
 ```
 
