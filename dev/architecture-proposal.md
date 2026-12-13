@@ -35,6 +35,7 @@ flowchart LR
 | **AI workflow** | Spec-driven (`AGENTS.md`, Slice Specs, contracts, ADRs, short post-slice retros) | [AGENTS.md](../AGENTS.md) |
 | **Service internals** | Pragmatic Hexagonal (Ports & Adapters) + `UnitOfWork` port (Go closure / Rust `TxScope`) | [ADR 0005](../docs/adr/0005-service-internal-architecture.md) |
 | **Go stack & tests** | Stdlib `net/http` + `log/slog`, `pgx/v5` + `sqlc`, embedded `goose`, unit fakes + Compose integration tests (Testcontainers later) | [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) |
+| **Rust stack & tests** | `tokio` + `axum` + `tracing` (JSON), `sqlx` (runtime + `migrate!`, `rustls`), `async-nats` + `prost` (`buf`), unit fakes + `#[ignore]` integration tests + `clippy -D warnings` | [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md) |
 
 ---
 
