@@ -30,5 +30,5 @@ Central documentation, contracts, and local-infrastructure hub for **The Forge o
 Each microservice lives in its own sibling repository under `rivendell-project/` and consumes `.proto` contracts from this repo via local `buf generate`:
 
 1. **[`rivendell-forge-identity`](https://github.com/rojoherrero/rivendell-forge-identity)** *(Slice 1 — Go, Complete)*: Authentication, Ed25519 JWT + JWKS, revocable refresh tokens, RBAC roles, identity lifecycle events.
-2. **`rivendell-forge-smiths`** *(Slice 2 — Rust, Next)*: Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation.
+2. **[`rivendell-forge-smiths`](https://github.com/rojoherrero/rivendell-forge-smiths)** *(Slice 2 — Rust, Initialized)*: Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation.
 3. *Future services*: `commissions`, `treasury`, `workshop`, `lorekeeper` (AI).

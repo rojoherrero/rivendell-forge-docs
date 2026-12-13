@@ -9,6 +9,7 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
 ### Repositories Created & Pushed
 - **`rivendell-forge-docs`** — [github.com/rojoherrero/rivendell-forge-docs](https://github.com/rojoherrero/rivendell-forge-docs) (SHA-256 Git repo, local path: `rivendell-project/rivendell-forge-docs`)
 - **`rivendell-forge-identity`** — [github.com/rojoherrero/rivendell-forge-identity](https://github.com/rojoherrero/rivendell-forge-identity) (SHA-256 Git repo, local path: `rivendell-project/rivendell-forge-identity`)
+- **`rivendell-forge-smiths`** — [github.com/rojoherrero/rivendell-forge-smiths](https://github.com/rojoherrero/rivendell-forge-smiths) (SHA-256 Git repo, local path: `rivendell-project/rivendell-forge-smiths` — bare-minimum scaffold initialized)
 
 ### Architectural Decisions Locked (Accepted ADRs)
 - [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md) — Polyglot **Go** + **Rust**, **PostgreSQL**, **NATS JetStream** (non-JVM).
@@ -17,6 +18,7 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
 - [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) — Shared Podman Compose (`postgres:17-alpine` with per-service schema & role + `nats:2-scratch`), slim non-root `scratch`/`distroless` containers, idempotent consumers first + Transactional Outbox in Slice 2.5, lean observability in Slices 1–2 (Gateway + Web UI + OpenTelemetry deferred to Slice 3).
 - [ADR 0005](../docs/adr/0005-service-internal-architecture.md) — Pragmatic Hexagonal Architecture (Ports & Adapters) + `UnitOfWork` port (closure-based `WithinTx` in Go; scoped `TxScope` handle in Rust).
 - [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) — Go baseline (`net/http`, `log/slog`, `pgx/v5`, `sqlc`, embedded `goose` migrations), fast in-memory unit tests + `//go:build integration` Compose tests (Testcontainers tracked for Slice 2.5).
+- [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md) — Rust baseline (`tokio`, `axum`, `tower-http`, `tracing` JSON, `sqlx` runtime queries + embedded `sqlx::migrate!` with `rustls`, `async-nats` + `prost` via `buf generate`, `reqwest` `rustls` for JWKS caching, `thiserror`/`anyhow`, unit fakes + `#[ignore]` integration tests, `rust:alpine` `musl` → `distroless/static-debian12:nonroot`).
 
 ### Deliverables Completed & Verified
 - **Contracts & Specs:**
@@ -32,6 +34,9 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - Verified `go test -race ./...` (unit tests with in-memory fakes) and `go test -race -tags=integration ./internal/integration/...` (real Postgres migrations, JWT/JWKS, refresh rotation + family reuse revocation, role updates, deactivation, and 4 Protobuf events verified directly from NATS JetStream `FORGE_IDENTITY`).
   - Built multi-stage OCI image `localhost/rivendell-forge-identity:local` on `gcr.io/distroless/static-debian12:nonroot` at **18.1 MB**.
   - Added Mermaid architecture flow diagram and GitHub links in `rivendell-forge-identity/README.md`.
+- **Slice 2 Prep — Rust Baseline & `rivendell-forge-smiths` Initialization:**
+  - Locked Rust service stack, Hexagonal `TxScope` `UnitOfWork`, testing, lint (`clippy -D warnings` / `rustfmt`), and slim `musl` container standards in [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md), updated [docs/adr/README.md](../docs/adr/README.md) and [AGENTS.md](../AGENTS.md).
+  - Initialized `rivendell-forge-smiths` locally (`--object-format=sha256`) with bare-minimum scaffold (`README.md`, `AGENTS.md`, `.gitignore`) and pushed initial commit `9f3773a` to GitHub.
 - **Developer Tooling & Manual Testing:**
   - Standardized on **Bruno** ([bruno/identity-v1](../bruno/identity-v1), [bruno/README.md](../bruno/README.md), usable via desktop app or VS Code extension); manually verified all Identity endpoints end-to-end.
   - Switched local Antigravity GitHub MCP server to Podman (`ghcr.io/github/github-mcp-server` with `--network=host`).
@@ -39,6 +44,5 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
 
 ### Next Up — Slice 2 (`rivendell-forge-smiths` in Rust)
 1. Write **Slice 2 Spec** (`specs/002-smiths-service.md`), **OpenAPI** (`openapi/smiths-v1.yaml`), **Protobuf events** (`proto/forge/smiths/v1/events.proto`), and **Bruno collection** (`bruno/smiths-v1`).
-2. Create `rivendell-forge-smiths` repo (`--object-format=sha256`) under `rivendell-project/`.
-3. Implement Rust service (`axum`, `sqlx` on `smiths` schema, `async-nats` durable JetStream consumer + `processed_events` idempotency, `prost`, stateless Ed25519 JWKS auth middleware, `UnitOfWork` `TxScope`, slim `musl` + `rustls` container).
-4. Verify end-to-end Go (`identity`) → NATS JetStream (Protobuf) → Rust (`smiths`) onboarding & deactivation flow.
+2. Scaffold and implement the Rust service in `rivendell-forge-smiths` per ADR 0005 & ADR 0007 (`tokio`, `axum`, `sqlx` on `smiths` schema, `async-nats` durable JetStream consumer + `processed_events` idempotency, `prost`, stateless Ed25519 JWKS auth middleware, `UnitOfWork` `TxScope`, slim `musl` + `rustls` container).
+3. Wire `smiths` into `infra/compose.yml`, verify end-to-end Go (`identity`) → NATS JetStream (Protobuf) → Rust (`smiths`) onboarding & deactivation flow, and record a Slice 2 retrospective in [dev/retrospectives.md](retrospectives.md).
