@@ -71,13 +71,15 @@ flowchart LR
 - [x] Add dead-letter (`FORGE_DLQ`) & poison-message handling + unit/integration tests on JetStream (`decode_error` & `max_deliver_exceeded`)
 - [x] Evaluate migrating integration tests to **Testcontainers** (`testcontainers-go` / `testcontainers-rs` via rootless Podman socket) — documented in [dev/testcontainers-evaluation.md](testcontainers-evaluation.md) (deferred in favor of fast Compose integration tests)
 
-### Slice 3 — Forge UI, Gateway & Next Domain Service
+### Slice 3 — Forge UI, Gateway & Materials Service *(Complete)*
 - [x] Add API Gateway / reverse proxy (`infra/caddy/Caddyfile` on `:8080`, single origin, zero CORS hacks) + Forge Web UI (`rivendell-forge-web` with OpenAPI codegen, role-aware views, and Dark Elven Twilight Forge UI)
 - [x] Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP → structured JSON logs → NATS `EventMetadata`
 - [x] Add **Materials** (`rivendell-forge-materials` in Swift 6 with internal gRPC `:9093` per ADR 0008 & ADR 0010, Transactional Outbox → `FORGE_MATERIALS`, Reservation TTL Sweeper, and Materials Vault UI in `rivendell-forge-web`)
-- [ ] Add **Commissions** (next domain service calling `materials` synchronously over internal gRPC and coordinating smith assignments over NATS)
 
-### Slice 4 — AI Inside the Forge (`lorekeeper`)
+### Slice 4 — Commissions Service (`commissions`)
+- [ ] Add **Commissions** domain service calling `materials` synchronously over internal gRPC (`:9093`) for atomic material reservations, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`
+
+### Slice 5 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ### Deferred / Optional — Distributed Tracing
