@@ -2,6 +2,10 @@
 infra/.env
 .env
 
+# Local container logs (directory kept via .gitkeep)
+infra/logs/*.log
+infra/logs/*.log.*
+
 # Editor / OS
 .DS_Store
 *.swp

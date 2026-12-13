@@ -24,6 +24,11 @@ services:
       retries: 10
     networks:
       - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/postgres.log
+        max-size: 10mb
 
   nats:
     image: docker.io/library/nats:2-scratch
@@ -36,6 +41,11 @@ services:
       - nats_data:/data
     networks:
       - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/nats.log
+        max-size: 10mb
 
   # ---------------------------------------------------------------------------
   # Microservices — built from sibling repositories under rivendell-project/
@@ -46,15 +56,19 @@ services:
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
+    userns_mode: keep-id:uid=65532,gid=65532
     environment:
       PORT: "8081"
       DATABASE_URL: postgres://${IDENTITY_DB_USER:-identity_user}:${IDENTITY_DB_PASSWORD:-identity_dev_pass}@postgres:5432/${POSTGRES_DB:-rivendell_forge}?sslmode=disable
       NATS_URL: nats://nats:4222
+      LOG_DIR: /var/log/forge
       BOOTSTRAP_STEWARD_EMAIL: ${BOOTSTRAP_STEWARD_EMAIL:-elrond@rivendell.elf}
       BOOTSTRAP_STEWARD_NAME: ${BOOTSTRAP_STEWARD_NAME:-Elrond}
       BOOTSTRAP_STEWARD_PASSWORD: ${BOOTSTRAP_STEWARD_PASSWORD:-mithril-steward-secret}
     ports:
       - "8081:8081"
+    volumes:
+      - ./logs:/var/log/forge:z
     depends_on:
       postgres:
         condition: service_healthy
@@ -74,13 +88,17 @@ services:
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
+    userns_mode: keep-id:uid=65532,gid=65532
     environment:
       PORT: "8082"
       DATABASE_URL: postgres://${SMITHS_DB_USER:-smiths_user}:${SMITHS_DB_PASSWORD:-smiths_dev_pass}@postgres:5432/${POSTGRES_DB:-rivendell_forge}?sslmode=disable
       NATS_URL: nats://nats:4222
       IDENTITY_JWKS_URL: http://identity:8081/.well-known/jwks.json
+      LOG_DIR: /var/log/forge
     ports:
       - "8082:8082"
+    volumes:
+      - ./logs:/var/log/forge:z
     depends_on:
       postgres:
         condition: service_healthy

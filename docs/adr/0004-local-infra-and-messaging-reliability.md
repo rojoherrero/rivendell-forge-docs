@@ -16,11 +16,13 @@ We are building locally without Kubernetes for the foreseeable future and want a
 2. **Incremental Messaging Reliability:**
    - **Slices 1–2:** Use NATS JetStream durable consumers with explicit acks/retries plus **idempotent consumers** (each consumer records processed `event_id` values in a `processed_events` table inside its own schema within the same DB transaction as its domain state change).
    - **Hardening Step (Slice 2.5):** Once `identity` and `smiths` run end-to-end, introduce the **Transactional Outbox** pattern to eliminate the Postgres-to-NATS dual-write window.
-3. **Lean Local Networking & Observability (Slices 1–2):**
-   - Services expose direct local HTTP ports (no API gateway yet), structured JSON logging, and `/healthz` + `/readyz` endpoints.
-   - Defer API gateway / reverse proxy and OpenTelemetry distributed tracing to **Slice 3**.
+3. **Lean Local Networking & Observability:**
+   - Services expose direct local HTTP ports (API gateway / reverse proxy deferred to **Slice 3**), structured JSON logging (`log/slog` in Go, `tracing` JSON in Rust) to `stdout`, and `/healthz` + `/readyz` endpoints.
+   - Persist service logs locally under `rivendell-forge-docs/infra/logs/<service>-YYYY-MM-DD.log` (gitignored) via an optional `LOG_DIR` env var in each microservice that tees pure JSONL to `stdout` and a UTC daily-rolling file (mounted via `./logs:/var/log/forge:z` with `keep-id:uid=65532,gid=65532` in `compose.yml`); backing infra containers (`postgres`, `nats`) write to `infra/logs/<service>.log` via Podman's `k8s-file` driver (`max-size: 10mb`). When `LOG_DIR` is unset (CI, future Kubernetes), services stay pure `stdout`-only.
+   - Standardize lightweight request/workflow tracing via end-to-end **`X-Request-Id` / `correlation_id`** (and `causation_id`) propagation across HTTP/gRPC headers, structured JSON logs, and NATS `EventMetadata`—giving cross-service traceability without extra SDK or infrastructure overhead.
+   - Defer **OpenTelemetry** distributed tracing until ~2+ additional services are in place (e.g., `commissions` and internal gRPC `treasury`, or `lorekeeper`) so multi-hop call depth justifies the SDK/collector complexity. When introduced later, keep tracing infrastructure opt-in via a `compose.yml` `--profile observability` flag; existing Hexagonal adapter seams (`net/http` + `context.Context` in Go, `axum` + `tower-http` + `tracing` in Rust) stay OTel-ready without domain/application changes.
 
 ## Consequences
 
-- Minimal RAM and setup overhead while preserving strict logical data ownership (easy to move to separate Postgres instances later).
-- Avoids upfront boilerplate in Slice 1 while making reliability upgrades (Outbox, OpenTelemetry) deliberate, observable learning milestones.
+- Minimal RAM, binary size, and setup overhead while preserving strict logical data ownership (easy to move to separate Postgres instances later).
+- Avoids premature observability boilerplate while still enabling cross-service debugging via structured JSON logs and `correlation_id` / `causation_id`, keeping reliability upgrades (Outbox) and future OpenTelemetry tracing as deliberate, well-timed milestones.

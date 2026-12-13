@@ -38,4 +38,27 @@ podman-compose up -d
 - **NATS JetStream:**
   `nats://localhost:4222`
 
-> **Note:** `compose.yml` uses `:ro,Z` on the Postgres init bind mount for rootless Podman + SELinux compatibility on Linux.
+## Local Log Files (`infra/logs/`)
+
+Application services (`identity`, `smiths`) support an optional `LOG_DIR` env var (`/var/log/forge` in `compose.yml`, bind-mounted from `infra/logs/` with `:z` + `keep-id:uid=65532,gid=65532` for rootless Podman `nonroot` compatibility). They tee pure structured JSON lines to both `stdout` (so `podman-compose logs` still works) and daily UTC-rolled files:
+
+- `infra/logs/identity-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
+- `infra/logs/smiths-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
+
+Infrastructure containers (`postgres`, `nats`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
+
+- `infra/logs/postgres.log`
+- `infra/logs/nats.log`
+
+Useful commands:
+
+```bash
+# Follow today's service logs directly with jq
+tail -f infra/logs/identity-$(date -u +%F).log | jq .
+tail -f infra/logs/smiths-$(date -u +%F).log | jq .
+
+# Rebuild and recreate services to enable LOG_DIR daily rolling
+cd infra && podman-compose up -d --build --force-recreate
+```
+
+> **Note:** `compose.yml` uses `:ro,Z` on the Postgres init bind mount and `:z` (shared) on `infra/logs` for rootless Podman + SELinux compatibility on Linux.

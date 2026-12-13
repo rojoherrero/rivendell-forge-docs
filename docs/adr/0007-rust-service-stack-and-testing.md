@@ -11,7 +11,7 @@ Before implementing Slice 2 (`rivendell-forge-smiths` in Rust), we need consiste
 
 1. **Async Runtime, HTTP & Structured Logging:**
    - Use **`tokio`** as the async runtime.
-   - Use **`axum`** + **`tower-http`** for REST/JSON handlers and middleware—clean custom extractors for stateless JWT/RBAC verification and native Tower compatibility for Slice 3 OpenTelemetry instrumentation.
+   - Use **`axum`** + **`tower-http`** for REST/JSON handlers and middleware—clean custom extractors for stateless JWT/RBAC verification and native Tower compatibility for future OpenTelemetry instrumentation (if/when added).
    - Use **`tracing`** + **`tracing-subscriber`** configured for structured JSON logs.
 2. **PostgreSQL & Migrations (Pure Rust / Zero C Dependencies):**
    - Use **`sqlx`** (`postgres`, `runtime-tokio`, `tls-rustls`, `uuid`, `chrono`) with **runtime** `sqlx::query` / `sqlx::query_as` calls—plain SQL, zero `libpq`/OpenSSL C dependencies (enabling clean static `musl` builds), and no live DB or `.sqlx/` offline cache required at compile time.

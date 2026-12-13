@@ -24,7 +24,7 @@ Because we already maintain shared `.proto` contracts with Buf v2, and our targe
 3. **Architectural & Operational Guardrails:**
    - **Shallow synchronous calls:** Keep internal gRPC hops shallow (maximum 1 hop where possible) with mandatory client deadlines/timeouts. Anything that can be eventually consistent stays on NATS JetStream.
    - **Hexagonal isolation ([ADR 0005](0005-service-internal-architecture.md)):** Generated gRPC server stubs and clients live strictly inside `adapter/grpc/` (or `adapter/<target>_grpc/`); `domain/` and `app/` remain completely free of gRPC and Protobuf imports.
-   - **Auth & correlation propagation:** Forward `authorization` (Ed25519 Bearer JWT) and `x-request-id` (and OpenTelemetry trace context in Slice 3) via gRPC metadata headers, verified statelessly with cached JWKS.
+   - **Auth & correlation propagation:** Forward `authorization` (Ed25519 Bearer JWT) and `x-request-id` (and optional OpenTelemetry trace context if/when adopted later) via gRPC metadata headers, verified statelessly with cached JWKS.
    - **Developer ergonomics:** Expose gRPC health checking (`grpc.health.v1`) and dev-mode server reflection so internal RPCs can be exercised directly with **Bruno** (native gRPC support) or `grpcurl`.
 4. **Planned Adoption (`treasury` in Swift) & No Retroactive Churn on Slices 1–2:**
    - Existing `identity` and `smiths` services keep their REST + NATS interfaces unchanged.

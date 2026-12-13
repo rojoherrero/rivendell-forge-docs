@@ -31,7 +31,7 @@ flowchart LR
 | **Database & Infra** | Shared Compose in `infra/`; single Postgres with 1 schema + 1 DB role per service | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **AuthN / AuthZ** | Ed25519 Access JWT + JWKS + DB-backed revocable Refresh Tokens + RBAC (`steward`, `master_smith`, `smith`, `patron`) | [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md) |
 | **Reliability** | JetStream durable acks + `processed_events` idempotency in Slices 1–2; Transactional Outbox in Slice 2.5 | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
-| **Observability** | Direct local ports, structured JSON logs, `/healthz` & `/readyz` in Slices 1–2; Gateway + OpenTelemetry in Slice 3 | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
+| **Observability** | Structured JSON logs tee'd to daily-rolling local JSONL files (`LOG_DIR` → `infra/logs/<service>-YYYY-MM-DD.log`), `/healthz` & `/readyz`, and end-to-end `X-Request-Id` / `correlation_id` propagation; Gateway in Slice 3; OpenTelemetry deferred until ~2+ more services are added (opt-in Compose profile) | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **AI workflow** | Spec-driven (`AGENTS.md`, Slice Specs, contracts, ADRs, short post-slice retros) | [AGENTS.md](../AGENTS.md) |
 | **Service internals** | Pragmatic Hexagonal (Ports & Adapters) + `UnitOfWork` port (Go closure / Rust `TxScope`) | [ADR 0005](../docs/adr/0005-service-internal-architecture.md) |
 | **Go stack & tests** | Stdlib `net/http` + `log/slog`, `pgx/v5` + `sqlc`, embedded `goose`, unit fakes + Compose integration tests (Testcontainers later) | [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) |
@@ -69,10 +69,13 @@ flowchart LR
 - [ ] Add dead-letter handling / poison-message tests on JetStream
 - [ ] Evaluate migrating integration tests to **Testcontainers** (`testcontainers-go` / `testcontainers-rs` via rootless Podman socket) for self-contained local & CI runs
 
-### Slice 3 — Forge UI, Gateway & Observability
+### Slice 3 — Forge UI, Gateway & Next Domain Service
 - [ ] Add API Gateway / reverse proxy (single origin, no CORS hacks) + lightweight Web UI (exact framework TBD in Slice 3; plugs cleanly into our REST/OpenAPI specs)
-- [ ] Add OpenTelemetry distributed tracing across Go → NATS → Rust
+- [ ] Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP/gRPC → structured JSON logs → NATS `EventMetadata`
 - [ ] Add next domain service (**Commissions** or **Treasury** in Swift with internal gRPC per ADR 0008)
 
 ### Slice 4 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
+
+### Deferred / Optional — Distributed Tracing
+- [ ] *(After ~2 more services are added, e.g., `commissions` & `treasury`)* Add OpenTelemetry distributed tracing across Go, Rust, Swift, and NATS behind an opt-in `compose.yml` `--profile observability` flag
