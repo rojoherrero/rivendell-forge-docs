@@ -98,9 +98,20 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - Added `/materials` (**Materials Vault** catalog, rarity & low-stock indicators, staff reservations tab, create/restock/adjust modals, append-only stock movement ledger drawer) and live **Materials (Swift)** dot in the sidebar service health pill.
   - Verified `make typecheck`, `make lint`, `make test` (4/4 Vitest + RTL tests), `make build`, and full 7-container Compose E2E on `http://localhost:8080` (`postgres`, `nats`, `identity`, `smiths`, `materials`, `web`, `gateway`) including `infra/logs/materials-YYYY-MM-DD.log`.
 
-### Next Up — Slice 4 (Refactoring, Code Quality & Unit Test Coverage)
+### 2026-12-14 — Slice 4.1: `rivendell-forge-web` Refactoring & Unit Test Coverage *(Complete)*
+- **Coverage Tooling (`make coverage`):** Added `@vitest/coverage-v8@3.2.7` (matched to installed `vitest@3.2.7`), Vitest V8 HTML (`coverage/index.html`) + LCOV (`coverage/lcov.info`) reporters excluding `src/api/gen/**`, `**/*.d.ts`, `src/test/**`, and `**/*.test.{ts,tsx}`, and ignored `coverage/` in `.gitignore`, `.containerignore`, and `eslint.config.js`.
+- **Structural Refactor (3-step commit rhythm):**
+  - Extracted shared `src/components/{ModalShell,DrawerShell}.tsx` primitives and domain feature modules `src/features/{materials,identities,smiths}/` (cards, filters, tables, modals, drawers) so page components act as thin route orchestrators.
+  - Reduced max non-test source file size from **835 LOC** (`MaterialsPage.tsx`) → **338 LOC** (`SmithDetailDrawer.tsx`); all 28 non-test source files are strictly **≤ 350 LOC**.
+- **Unit Test Expansion & Metrics:**
+  - Expanded unit suite from **4 tests (2 files)** → **31 tests (7 files)** with colocated tests (`src/features/{materials,identities,smiths}/*.test.tsx`, `src/pages/WorkbenchPage.test.tsx`, `src/auth/AuthContext.test.tsx`, expanded `src/api/client.test.ts`).
+  - **Whole-repo unit coverage delta:** Statements/Lines **55.61% → 96.65%** (+41.04 pp), Branches **67.82% → 92.23%** (+24.41 pp), Functions **56.60% → 92.07%** (+35.47 pp).
+  - **Domain/UI/Auth/Client coverage:** `src/api` **94.80%**, `src/auth` **97.76%**, `src/components` **98.10%**, `src/features/identities` **99.52%**, `src/features/materials` **99.34%**, `src/features/smiths` **96.79%**, `src/pages` **94.81%** (`WorkbenchPage.tsx`: 4.32% → 94.59%).
+- **Verification & Docs:** Updated `rivendell-forge-web/AGENTS.md` and `README.md`; verified `make typecheck`, `make lint`, `make coverage`, `make build`, and `make build-image` (`localhost/rivendell-forge-web:local`).
+
+### Next Up — Slice 4 (Remaining Sub-Slices)
 Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) — includes a uniform JaCoCo-equivalent **`make coverage`** HTML + LCOV report in every repo:
-- **Slice 4.1:** Refactor, add `@vitest/coverage-v8` (`make coverage`), & expand unit tests for **`rivendell-forge-web`** (React/TS)
+- **Slice 4.1:** ~~Refactor, add `@vitest/coverage-v8` (`make coverage`), & expand unit tests for **`rivendell-forge-web`** (React/TS)~~ *(Complete)*
 - **Slice 4.2:** Refactor, add `swift test --enable-code-coverage` + `llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-materials`** (Swift 6)
 - **Slice 4.3:** Refactor, add `go test -coverprofile` + HTML (`make coverage`), & expand unit tests for **`rivendell-forge-identity`** (Go)
 - **Slice 4.4:** Refactor, add `cargo-llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-smiths`** (Rust)

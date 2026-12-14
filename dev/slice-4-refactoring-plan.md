@@ -70,7 +70,7 @@ Every repo gets a uniform, **informational** **`make coverage`** target that exc
 
 Follow the 3-step rhythm per repo: **(1) `make coverage` + baseline → (2) characterization tests + mechanical refactor → (3) expanded unit tests + `AGENTS.md` update**.
 
-- [ ] **Slice 4.1 — `rivendell-forge-web`:**
+- [x] **Slice 4.1 — `rivendell-forge-web`:**
   - Configure `@vitest/coverage-v8` + `make coverage` (`coverage/index.html`, `coverage/lcov.info`), add `coverage/` to `.gitignore`/`.containerignore`, capture baseline.
   - Extract `ModalShell`/`DrawerShell` + `src/features/{materials,identities,smiths}/` (all non-test source files ≤ 350 LOC).
   - Add colocated feature/auth/client tests hitting ≥ 80% on UI/auth/client code; update repo `AGENTS.md`; verify `make typecheck`, `make lint`, `make coverage`, `make build`.
