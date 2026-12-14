@@ -76,9 +76,9 @@ flowchart LR
 - [x] Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP → structured JSON logs → NATS `EventMetadata`
 - [x] Add **Materials** (`rivendell-forge-materials` in Swift 6 with internal gRPC `:9093` per ADR 0008 & ADR 0010, Transactional Outbox → `FORGE_MATERIALS`, Reservation TTL Sweeper, and Materials Vault UI in `rivendell-forge-web`)
 
-### Slice 4 — Refactoring, Code Quality & Unit Test Coverage *(Next)*
+### Slice 4 — Refactoring, Code Quality & Unit Test Coverage *(In Progress)*
 Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) (zero contract/behavior regressions, plus uniform `make coverage` HTML/LCOV JaCoCo-equivalent reporting in every repo):
-- [ ] **Slice 4.1 — `rivendell-forge-web` (React/TS):** Add `@vitest/coverage-v8` (`make coverage`), split oversized page components, flatten JSX nesting, and expand unit/component test coverage
+- [x] **Slice 4.1 — `rivendell-forge-web` (React/TS):** Add `@vitest/coverage-v8` (`make coverage`), split oversized page components, flatten JSX nesting, and expand unit/component test coverage (4 → 31 tests; 55.61% → 96.65% lines; max file 835 → 338 LOC)
 - [ ] **Slice 4.2 — `rivendell-forge-materials` (Swift 6):** Add `swift test --enable-code-coverage` + `llvm-cov` (`make coverage`), split `MaterialsService`, `PostgresUnitOfWork`, HTTP & gRPC adapters, flatten closures, and expand Swift unit tests
 - [ ] **Slice 4.3 — `rivendell-forge-identity` (Go):** Add `go test -coverprofile` + `go tool cover -html` (`make coverage`), split HTTP handlers & Postgres repositories, flatten service guards, and expand unit tests
 - [ ] **Slice 4.4 — `rivendell-forge-smiths` (Rust):** Add `cargo-llvm-cov` (`make coverage`), flatten `consumer.rs`, split `outbox.rs`, tidy services (plus JWKS refresh-on-mismatch), and expand Rust unit tests
@@ -92,7 +92,13 @@ Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) (zero 
 ### Slice 7 — Procurement / Suppliers Service (`procurement`)
 - [ ] Add **Procurement** domain service (Go, Rust, or Swift) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders in `rivendell-forge-web`
 
-### Slice 8 — AI Inside the Forge (`lorekeeper`)
+### Slice 8 — Refactoring Round 2: Traefik Gateway & Microfrontends *(Planned)*
+Tracked in [dev/slice-8-microfrontends-plan.md](slice-8-microfrontends-plan.md):
+- [ ] **Edge Gateway Swap (Caddy → Traefik):** Replace the edge Caddy gateway with **Traefik** (`infra/traefik/`, hot-reloaded YAML file provider — no `podman.socket` needed, reusable middlewares, local dashboard), keeping `caddy:2-alpine` solely as static file server inside SPA/remote containers
+- [ ] **Microfrontends (`@module-federation/vite`):** Evolve `rivendell-forge-web` from a modular SPA into a thin App Shell (Host) + independently deployable domain Remotes behind Traefik (`/mf/<remote>/*`), with shared single-flight auth, React Query cache, Twilight Forge tokens, `<RemoteErrorBoundary>` isolation, and standalone per-remote `make coverage`
+- [ ] *(Optional Slice 8 candidate)* Second backend refactoring & coverage sweep across Slices 5–7 services (`commissions`, `treasury`, `procurement`)
+
+### Slice 9 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ### Deferred / Optional — Distributed Tracing

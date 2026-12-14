@@ -34,5 +34,6 @@ The Forge of Rivendell crafts and reforges legendary arms, armor, and artifacts 
 4. **Commissions *(Planned — Slice 5)*:** Patron order intake, material reservation (gRPC to `materials`), smith coordination, and lifecycle tracking.
 5. **Treasury / Billing (`treasury` — *Planned — Slice 6*):** Commercial payment collection for commissions — invoices, deposits, final settlements, refunds, and revenue ledger (we are a for-profit forge!).
 6. **Procurement / Suppliers (`procurement` — *Planned — Slice 7*):** Consumes `LowStockDetected` events from `materials` to automatically issue deduplicated purchase orders to external providers, track deliveries, and restock the vault upon receipt.
-7. **Workshop *(Planned)*:** Furnace/smith scheduling and forging stage state machine.
-8. **Lorekeeper *(Planned AI Service — Slice 8)*:** AI-powered schematic search (`pgvector`) and commission/forging advisor.
+7. **Traefik Gateway & Microfrontends Refactoring *(Planned — Slice 8)*:** Second architectural refactoring round swapping the edge gateway from Caddy → **Traefik** (YAML file provider, middlewares, dashboard; keeping Caddy inside static SPA containers) and evolving `rivendell-forge-web` into a thin App Shell (Host) + independently deployable domain Remotes via runtime Module Federation (`@module-federation/vite`). Tracked in [dev/slice-8-microfrontends-plan.md](../dev/slice-8-microfrontends-plan.md).
+8. **Workshop *(Planned)*:** Furnace/smith scheduling and forging stage state machine.
+9. **Lorekeeper *(Planned AI Service — Slice 9)*:** AI-powered schematic search (`pgvector`) and commission/forging advisor.
