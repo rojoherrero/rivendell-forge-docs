@@ -92,10 +92,10 @@ Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) (zero 
 ### Slice 7 — Procurement / Suppliers Service (`procurement`)
 - [ ] Add **Procurement** domain service (Go, Rust, or Swift) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders in `rivendell-forge-web`
 
-### Slice 8 — Refactoring Round 2: Traefik Gateway & Microfrontends *(Planned)*
+### Slice 8 — Refactoring Round 2: Edge Gateway Evolution & Microfrontends *(Planned)*
 Tracked in [dev/slice-8-microfrontends-plan.md](slice-8-microfrontends-plan.md):
-- [ ] **Edge Gateway Swap (Caddy → Traefik):** Replace the edge Caddy gateway with **Traefik** (`infra/traefik/`, hot-reloaded YAML file provider — no `podman.socket` needed, reusable middlewares, local dashboard), keeping `caddy:2-alpine` solely as static file server inside SPA/remote containers
-- [ ] **Microfrontends (`@module-federation/vite`):** Evolve `rivendell-forge-web` from a modular SPA into a thin App Shell (Host) + independently deployable domain Remotes behind Traefik (`/mf/<remote>/*`), with shared single-flight auth, React Query cache, Twilight Forge tokens, `<RemoteErrorBoundary>` isolation, and standalone per-remote `make coverage`
+- [ ] **Edge Gateway Upgrade (`xcaddy` vs. Traefik vs. Envoy — TBD at 8.0):** Upgrade the single-origin `:8080` gateway with rate limiting, caching headers for `/mf/*`, and observability/dashboard features (evaluating custom `xcaddy` Go plugins, Traefik YAML file provider, and Envoy)
+- [ ] **Microfrontends (`@module-federation/vite`):** Evolve `rivendell-forge-web` from a modular SPA into a thin App Shell (Host) + independently deployable domain Remotes (preference: independent polyrepos `rivendell-forge-mf-*`) behind `/mf/<remote>/*`, with shared single-flight auth, React Query cache, Twilight Forge tokens, `<RemoteErrorBoundary>` isolation, and standalone per-remote `make coverage`
 - [ ] *(Optional Slice 8 candidate)* Second backend refactoring & coverage sweep across Slices 5–7 services (`commissions`, `treasury`, `procurement`)
 
 ### Slice 9 — AI Inside the Forge (`lorekeeper`)

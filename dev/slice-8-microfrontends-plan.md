@@ -2,7 +2,7 @@
 
 > **Status:** Planned (Draft — decisions to be locked via `/grill-me` + ADR before execution)  
 > **Trigger:** Executed after Slices 5–7 (`commissions`, `treasury`, `procurement`) land, when `rivendell-forge-web` spans 6 bounded contexts and merits a second architectural refactoring pass.  
-> **Initial Scope:** (1) Swap the edge gateway from **Caddy → Traefik** (keeping `caddy:2-alpine` inside static SPA/remote containers), and (2) evolve `rivendell-forge-web` from a modular SPA into a **Microfrontends (MFE)** architecture — with room to attach a post-Slice-7 backend refactoring/coverage pass if needed.
+> **Initial Scope:** (1) Evolve the **edge gateway** (evaluate **Custom `xcaddy`**, **Traefik**, or **Envoy**), and (2) evolve `rivendell-forge-web` from a modular SPA into a **Microfrontends (MFE)** architecture — with room to attach a post-Slice-7 backend refactoring/coverage pass if needed.
 
 ---
 
@@ -18,7 +18,7 @@
 
 ```mermaid
 flowchart TB
-    Browser["Browser (http://localhost:8080)"] --> GW["Traefik Edge Gateway (:8080)<br/>(YAML file provider, middlewares, dashboard)"]
+    Browser["Browser (http://localhost:8080)"] --> GW["Edge Gateway (:8080)<br/>(xcaddy / Traefik / Envoy — TBD at 8.0)"]
 
     GW -->|"/* (SPA shell)"| Host["App Shell / Host (:80)<br/>Router, Auth, Toast, QueryClient, Sidebar"]
     GW -->|"/mf/workforce/*"| MF1["Remote: Workforce<br/>(Identities + Smiths)"]
@@ -44,10 +44,12 @@ flowchart TB
    - **Shared singletons:** `react`, `react-dom`, `react-router-dom`, `@tanstack/react-query` — guarantees one React tree, shared navigation context, and shared query cache (so cross-domain cache invalidations like `identities` → `["smiths"]` continue to work transparently).
    - **Auth & API rule:** Remotes **never** read `sessionStorage` or run independent refresh loops. They consume the Host's shared auth middleware/client factory (e.g., exposed via `forge_shell/api-auth`) while generating their own domain OpenAPI types (`openapi-typescript`) from `rivendell-forge-docs/openapi/`.
    - **Shared UI & Theme Contract:** Dark Elven Twilight Forge Tailwind v4 design tokens (`forge-*`, `mithril-*`, `ember-*`, `lorien-*`, `crimson-*`) and primitives (`ModalShell`, `DrawerShell`, `Badges`) are shared so visual identity stays uniform across all remotes without CSS reset collisions.
-4. **Traefik Edge Gateway & Caching Rules:**
-   - Replace the edge Caddy container (`infra/caddy/`) with **Traefik** (`infra/traefik/`) using its **hot-reloading YAML file provider** (no `podman.socket` required for rootless Podman) plus local-only dashboard and reusable middlewares (`X-Request-Id` propagation, rate-limiting/headers, optional OTel metrics).
-   - Keep `caddy:2-alpine` inside static Host & Remote containers purely as a lightweight static file server.
-   - Serve `/mf/<remote>/remoteEntry.js` with `Cache-Control: no-cache` (immediate pickup of new remote deploys) and `/mf/<remote>/assets/*` (content-hashed JS/CSS) with `Cache-Control: public, max-age=31536000, immutable`.
+4. **Edge Gateway Evolution & Caching Rules (Decision Deferred to 8.0):**
+   - Regardless of gateway choice, serve `/mf/<remote>/remoteEntry.js` with `Cache-Control: no-cache` (immediate pickup of new remote deploys) and `/mf/<remote>/assets/*` (content-hashed JS/CSS) with `Cache-Control: public, max-age=31536000, immutable`, preserve end-to-end `X-Request-Id` propagation, and keep `caddy:2-alpine` inside static Host & Remote containers purely for static file serving.
+   - **Gateway candidates recorded for Slice 8.0 evaluation:**
+     - **Custom `xcaddy` (`caddy:2-builder` → slim runtime):** Zero migration churn, keeps concise `Caddyfile`, native `{http.request.uuid}`, built-in OTel `tracing` + Prometheus `/metrics`, and lets us compile in Go plugins (e.g., `mholt/caddy-ratelimit`) or a tiny custom Rivendell Go module. Trade-offs: no built-in visual dashboard, community plugin maintenance on Caddy upgrades, lighter L7 circuit-breaking than Envoy.
+     - **Traefik (YAML file provider — no `podman.socket` needed):** Built-in live visual routing dashboard, clean declarative middlewares (rate limiting, retries, circuit breakers, response headers, OTel/Prometheus). Trade-offs: no native `X-Request-Id` UUID generator out of the box (needs plugin or service-side fallback); requires maintaining a second proxy tech alongside static Caddy.
+     - **Envoy (declarative static YAML):** Native `x-request-id` UUID generation, native OTel, first-class gRPC & gRPC-Web transcoding, production-grade circuit breaking & outlier detection. Trade-offs: verbose YAML config and heavier container image (~150 MB).
 5. **Containerized Dev & Testing Parity (ADR 0009):**
    - Every remote keeps containerized Node 22 `Makefile` targets (`make install`, `make gen-api`, `make typecheck`, `make lint`, `make coverage`, `make build`, `make dev`, `make build-image`).
    - Each remote includes a lightweight **standalone dev/test harness** mocking the Shell SDK (`Auth`, `Toast`, `QueryClient`) so developers and AI agents can develop and unit-test a remote in isolation without spinning up the full stack.
@@ -63,21 +65,22 @@ Before starting implementation, align on four choices:
 | **1. Remote Granularity** | **A.** 3 domain-group remotes (`workforce`, `inventory`, `commerce`)<br/>**B.** 1 remote per bounded context (6 remotes: `identities`, `smiths`, `materials`, `commissions`, `treasury`, `procurement`) | **Option A** (3 remotes) for pragmatic container count & cohesive domain coupling; Option B if strict 1:1 service parity is preferred. |
 | **2. Repo Topology** | **A.** Separate polyrepos (`rivendell-forge-mf-*`) mirroring backend repos<br/>**B.** Frontend monorepo inside `rivendell-forge-web` (`apps/shell`, `apps/mf-*`, `packages/shell-sdk`) with independent `Containerfile`s | **Preference (suggestion for now): Option A (independent polyrepos)** for full symmetry with backend repos and clean repo-level ownership — will pair with a lightweight Shell SDK distribution strategy (e.g., Host-exposed `forge_shell/*` modules + typed `.d.ts` contract in `rivendell-forge-docs/` or a small shared package). |
 | **3. Shared Shell Contract Delivery** | **A.** Host-exposed federated modules (`forge_shell/*`) + checked-in `.d.ts` contract<br/>**B.** Shared internal package (`@rivendell/forge-shell-sdk`) | **Option A** pairs cleanly with independent polyrepos (zero npm registry overhead); Option B if a shared package repo/workspace is preferred. |
-| **4. Extra Slice 8 Refactors** | Keep Slice 8 focused on Traefik + Microfrontends, or also attach a **post-Slice-7 backend refactoring & coverage pass** (Slices 5–7 services)? | Keep Traefik (`8.1`) + Microfrontends (`8.2–8.5`) as the core track; decide on a backend refactoring pass (`8.6`) after Slice 7 wraps up. |
+| **4. Edge Gateway Choice** | **A.** Custom **`xcaddy`** image (Go plugins like rate-limit + built-in OTel/UUID)<br/>**B.** **Traefik** (YAML file provider + live dashboard + middlewares)<br/>**C.** **Envoy** (native `x-request-id`, gRPC-Web, OTel, circuit breaking) | Decide at Slice 8.0 based on what we want most at that point: simplicity/Go alignment (`xcaddy`), visual dashboard + middlewares (`Traefik`), or full service-mesh L7/gRPC-Web (`Envoy`). |
+| **5. Extra Slice 8 Refactors** | Keep Slice 8 focused on Edge Gateway + Microfrontends, or also attach a **post-Slice-7 backend refactoring & coverage pass** (Slices 5–7 services)? | Keep Edge Gateway (`8.1`) + Microfrontends (`8.2–8.5`) as the core track; decide on a backend refactoring pass (`8.6`) after Slice 7 wraps up. |
 
 ---
 
 ## 4. Proposed Incremental Execution Plan
 
 ### Slice 8.0 — Alignment & Architecture Decision Records
-- [ ] Run `/grill-me` to lock Decisions #1–#4 above.
-- [ ] Author and accept **ADR 0011 — Traefik Edge Gateway & Microfrontends Architecture** (superseding [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md)).
-- [ ] Author `specs/008-gateway-and-microfrontends.md` defining Traefik routing/middlewares, Host/Remote contracts, failure-isolation acceptance criteria, and Compose setup.
+- [ ] Run `/grill-me` to lock Decisions #1–#5 above (including gateway choice: `xcaddy` vs. Traefik vs. Envoy).
+- [ ] Author and accept **ADR 0011 — Edge Gateway Evolution & Microfrontends Architecture** (updating/superseding [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md)).
+- [ ] Author `specs/008-gateway-and-microfrontends.md` defining gateway routing/middlewares, Host/Remote contracts, failure-isolation acceptance criteria, and Compose setup.
 
-### Slice 8.1 — Edge Gateway Swap (Caddy → Traefik)
-- [ ] Replace `infra/caddy/` with `infra/traefik/` (static config + hot-reloaded dynamic YAML file provider, zero `podman.socket` dependency) in `infra/compose.yml`.
-- [ ] Preserve single-origin `:8080` routing for all 6 backend services, `/health/*`, `/*` → `web:80`, and `X-Request-Id` header propagation; expose Traefik dashboard locally.
-- [ ] Verify existing SPA + all backend E2E flows pass 100% green before starting MFE extraction (isolates gateway changes from Module Federation changes).
+### Slice 8.1 — Edge Gateway Upgrade (`xcaddy` / Traefik / Envoy)
+- [ ] Implement the chosen gateway upgrade in `infra/` and `infra/compose.yml` (isolated from MFE changes so gateway behavior is verified first).
+- [ ] Preserve single-origin `:8080` routing for all 6 backend services, `/health/*`, `/*` → `web:80`, and `X-Request-Id` header propagation; wire chosen middlewares (rate limiting, caching headers, metrics/dashboard).
+- [ ] Verify existing SPA + all backend E2E flows pass 100% green before starting MFE extraction.
 
 ### Slice 8.2 — App Shell & Shared SDK Extraction
 - [ ] Extract clean Shell SDK boundary (`useAuth`, `useToast`, `createAuthenticatedClient` / single-flight refresh middleware, `ModalShell`, `DrawerShell`, `Badges`, Tailwind v4 Twilight Forge tokens).
@@ -86,7 +89,7 @@ Before starting implementation, align on four choices:
 
 ### Slice 8.3 — Pilot Remote Migration (`mf-inventory` or `mf-materials`)
 - [ ] Extract the first remote end-to-end (chosen because `materials` has clean OpenAPI boundaries, drawers/modals, and 99%+ unit test coverage from Slice 4.1).
-- [ ] Wire Traefik route `/mf/<pilot>/*` (`no-cache` middleware on `remoteEntry.js`, immutable on hashed assets) and add the remote container to `infra/compose.yml`.
+- [ ] Wire gateway route `/mf/<pilot>/*` (`no-cache` header on `remoteEntry.js`, immutable on hashed assets) and add the remote container to `infra/compose.yml`.
 - [ ] Verify: standalone `make typecheck lint coverage build build-image`, live Compose E2E on `http://localhost:8080`, single-flight `401` refresh from inside the remote, and graceful fallback when the pilot remote container is stopped (`podman stop`).
 
 ### Slice 8.4 — Migrate Remaining Domain Remotes
