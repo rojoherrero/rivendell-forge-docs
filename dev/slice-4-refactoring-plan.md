@@ -86,6 +86,9 @@ Follow the 3-step rhythm per repo: **(1) `make coverage` + baseline → (2) char
   - Add `make coverage` (`cargo-llvm-cov` → `coverage/index.html` + `coverage/lcov.info`), ignore `coverage/`, capture baseline.
   - Add HTTP/consumer characterization tests, then flatten `consumer.rs`, split `outbox.rs`, tidy `identity_sync.rs` & `smith_service.rs`, and implement required rate-limited JWKS refresh-on-signature-mismatch (all non-test source files ≤ 350 LOC).
   - Expand HTTP, consumer, JWKS, domain, and logging unit tests to ≥ 80% on `domain/`/`app/`/non-DB adapters; update repo `AGENTS.md`; verify `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `make coverage`, and `cargo test -- --ignored --test-threads=1`.
+- [ ] **Slice 4.5 — Ephemeral Independent Integration Test Stack ([ephemeral-test-infra-proposal.md](ephemeral-test-infra-proposal.md)):**
+  - Add `infra/compose.test.yml` (project `rivendell-forge-test`) with RAM-backed `tmpfs` `postgres:17-alpine` (`127.0.0.1:5433`, reusing `./postgres/init/01-init-schemas.sh`) and `nats:2-scratch` (`127.0.0.1:4223`, `-js -sd /tmp/nats`) so integration tests never depend on or truncate the main dev Compose stack.
+  - Wire `make test-integration` across `rivendell-forge-materials` (Swift), `rivendell-forge-identity` (Go), and `rivendell-forge-smiths` (Rust) to spin up `compose.test.yml`, run integration tests against `:5433`/`:4223`, and tear down via `trap ... EXIT`; verify all 3 integration suites pass cleanly in isolation.
 - [ ] **Container & E2E Smoke Verification:**
   - Verify `Containerfile` builds across all 4 repos (`coverage/` excluded from build context) and run `podman-compose up -d --build` in `rivendell-forge-docs/infra/` for a live E2E smoke test on `http://localhost:8080`.
 - [ ] **Wrap-up & Docs Hygiene (`rivendell-forge-docs`):**

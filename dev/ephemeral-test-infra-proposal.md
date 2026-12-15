@@ -1,8 +1,8 @@
-# Proposal — Ephemeral Independent Test Stack (`infra/compose.test.yml`)
+# Slice 4.5 Proposal — Ephemeral Independent Test Stack (`infra/compose.test.yml`)
 
 > **Date:** 2026-12-15  
-> **Status:** Proposed (deferred to dedicated mini-slice after Slice 4.2)  
-> **Related:** [testcontainers-evaluation.md](testcontainers-evaluation.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md)
+> **Status:** Scheduled as **Slice 4.5** (after Slice 4.4 `smiths`, before Slice 5 `commissions`)  
+> **Related:** [slice-4-refactoring-plan.md](slice-4-refactoring-plan.md), [testcontainers-evaluation.md](testcontainers-evaluation.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md)
 
 ## Problem
 

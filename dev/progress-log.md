@@ -126,4 +126,5 @@ Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) — in
 - **Slice 4.2:** ~~Refactor, add `swift test --enable-code-coverage` + `llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-materials`** (Swift 6)~~ *(Complete)*
 - **Slice 4.3:** Refactor, add `go test -coverprofile` + HTML (`make coverage`), & expand unit tests for **`rivendell-forge-identity`** (Go)
 - **Slice 4.4:** Refactor, add `cargo-llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-smiths`** (Rust)
+- **Slice 4.5:** Add independent ephemeral `tmpfs` Postgres (`:5433`) + NATS (`:4223`) test stack (`infra/compose.test.yml`) and wire `make test-integration` across `materials`, `identity`, and `smiths` ([dev/ephemeral-test-infra-proposal.md](ephemeral-test-infra-proposal.md))
 - *(Then Slice 5 — Commissions)* Design and build **`commissions`** (invoking `materials` synchronously over internal gRPC `:9093`, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`).
