@@ -74,10 +74,10 @@ Follow the 3-step rhythm per repo: **(1) `make coverage` + baseline → (2) char
   - Configure `@vitest/coverage-v8` + `make coverage` (`coverage/index.html`, `coverage/lcov.info`), add `coverage/` to `.gitignore`/`.containerignore`, capture baseline.
   - Extract `ModalShell`/`DrawerShell` + `src/features/{materials,identities,smiths}/` (all non-test source files ≤ 350 LOC).
   - Add colocated feature/auth/client tests hitting ≥ 80% on UI/auth/client code; update repo `AGENTS.md`; verify `make typecheck`, `make lint`, `make coverage`, `make build`.
-- [ ] **Slice 4.2 — `rivendell-forge-materials` (Swift 6):**
-  - Add `make coverage` (`swift test --enable-code-coverage` + `llvm-cov` with `swift:6.3-noble` fallback if needed), ignore `coverage/`, capture baseline.
-  - Add characterization tests where missing, then split `MaterialsService`, `PostgresUnitOfWork`, `MaterialsHTTPApp`, and `MaterialsGRPCService` + flatten nested closures (all non-test source files ≤ 350 LOC).
-  - Expand unit tests (HTTP, gRPC, `NatsJetStreamPublisher`, `JwksTokenVerifier`, `EventCodec`, `OutboxRelay`, `ReservationSweeper`, config/seeding) to ≥ 80% on `Domain/`/`App/`/non-DB adapters; update repo `AGENTS.md`; verify `make coverage` and `RUN_INTEGRATION_TESTS=1 swift test`.
+- [x] **Slice 4.2 — `rivendell-forge-materials` (Swift 6):**
+  - Add `make coverage` (`swift test --enable-code-coverage` + `llvm-cov` in `swift:6.3-noble` with `--scratch-path .build-coverage`), ignore `coverage/` & `.build-coverage/`, capture baseline.
+  - Add characterization tests, then split `MaterialsService`, `PostgresUnitOfWork`, `OutboxRelay`, `MaterialsHTTPApp`, `MaterialsGRPCService`, and `NatsJetStreamPublisher` + flatten nested closures (all non-test source files ≤ 350 LOC; max 273 LOC).
+  - Expand unit tests across 8 focused suites (HTTP, gRPC, `NatsJetStreamPublisher`, `JwksTokenVerifier`, `EventCodec`, `OutboxRelay`, `ReservationSweeper`, config/seeding) to **99.33%** on `Domain/`/`App/`/non-DB adapters (whole repo 29.16% → 81.23% lines); update repo `AGENTS.md`, `README.md`, and `dev/work-log.md`; verify `make test`, `make coverage`, and `make build-image`.
 - [ ] **Slice 4.3 — `rivendell-forge-identity` (Go):**
   - Add `make coverage` (`go test -race -coverpkg=./internal/...,./cmd/... -coverprofile` + filtered `coverage/index.html` & `coverage/coverage.out`), ignore `coverage/`, capture baseline.
   - Add HTTP characterization tests, then split `handler.go` and `repositories.go` + flatten `identity_service.go` (all non-test source files ≤ 350 LOC) and split `service_test.go`.

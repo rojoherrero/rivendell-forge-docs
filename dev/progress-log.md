@@ -109,10 +109,21 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - **Domain/UI/Auth/Client coverage:** `src/api` **94.80%**, `src/auth` **97.76%**, `src/components` **98.10%**, `src/features/identities` **99.52%**, `src/features/materials` **99.34%**, `src/features/smiths` **96.79%**, `src/pages` **94.81%** (`WorkbenchPage.tsx`: 4.32% → 94.59%).
 - **Verification & Docs:** Updated `rivendell-forge-web/AGENTS.md` and `README.md`; verified `make typecheck`, `make lint`, `make coverage`, `make build`, and `make build-image` (`localhost/rivendell-forge-web:local`).
 
+### 2026-12-15 — Slice 4.2: `rivendell-forge-materials` Refactoring & Unit Test Coverage *(Complete)*
+- **Coverage Tooling (`make coverage`):** Added containerized `docker.io/library/swift:6.3-noble` `swift test --enable-code-coverage` + `llvm-cov` target with isolated `--scratch-path .build-coverage`, writing `coverage/index.html` and `coverage/lcov.info` while excluding `.build*`, `Tests/`, and `Gen/`. Ignored `coverage/` and `.build-coverage/` in `.gitignore` and `.containerignore` (plus `dev/` in `.containerignore`).
+- **Structural Refactor (SOLID / SRP, 100% API & contract preserving):**
+  - Split `MaterialsService.swift` (836 LOC) into 6 focused `MaterialsService` files (`MaterialsService`, `MaterialsCatalogService`, `MaterialsStockService`, `MaterialsReservationService`, `MaterialsReservationResolutionService`, `MaterialsSeedService`), `PostgresUnitOfWork.swift` (551 LOC) into 4 files, `OutboxRelay.swift` (256 LOC) into `PostgresOutboxStore` + `OutboxRelay`, `MaterialsHTTPApp.swift` (487 LOC) into `HTTPModels`/`HTTPMiddleware`/`MaterialsRoutes`, `MaterialsGRPCService.swift` (267 LOC) into `GRPCMappers`/`MaterialsGRPCService`, and `NatsJetStreamPublisher.swift` (255 LOC) into `NatsWireProtocol`/`NatsJetStreamPublisher`. Added backwards-compatible `clock` + JWKS fetcher defaults on `JwksTokenVerifier`.
+  - Reduced max non-test, non-generated source file from **836 LOC → 273 LOC** (`Domain/Models.swift`; max in `App/` **211 LOC**); all 30 source files are strictly **≤ 350 LOC**.
+- **Unit Test Expansion & Metrics:**
+  - Replaced monolithic `MaterialsUnitTests.swift` (6 tests) with `Support/` (`TestFakes`, `TestJWT`, loopback `FakeNatsServer`) + 8 focused Swift Testing suites (**30 tests in 0.108s**).
+  - **Whole-repo (`MaterialsCore`) unit coverage delta:** Lines **29.16% → 81.23%** (+52.07 pp), Regions **23.27% → 83.94%** (+60.67 pp), Functions **25.15% → 87.22%** (+62.07 pp).
+  - **`Domain/` + `App/` + non-DB adapters line coverage:** **99.33%** (`Domain/*` 100%, `App/*` 99.61–100%, `HTTP/*` 98.47–100%, `GRPC/*` 100%, `NATS/*` 96.47–100%, `JWKS` 98.98%, `OutboxRelay` 98.59%, `ReservationSweeper` 100%, `Config` 100%, `DailyJSONLogHandler` 96.21%).
+- **Verification & Docs:** Updated `rivendell-forge-materials/{AGENTS.md,README.md,dev/work-log.md}` and logged cross-repo ephemeral test-stack proposal in [dev/ephemeral-test-infra-proposal.md](ephemeral-test-infra-proposal.md); verified `make test`, `make coverage`, and `make build-image` (`rivendell-forge-materials:local`).
+
 ### Next Up — Slice 4 (Remaining Sub-Slices)
 Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) — includes a uniform JaCoCo-equivalent **`make coverage`** HTML + LCOV report in every repo:
 - **Slice 4.1:** ~~Refactor, add `@vitest/coverage-v8` (`make coverage`), & expand unit tests for **`rivendell-forge-web`** (React/TS)~~ *(Complete)*
-- **Slice 4.2:** Refactor, add `swift test --enable-code-coverage` + `llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-materials`** (Swift 6)
+- **Slice 4.2:** ~~Refactor, add `swift test --enable-code-coverage` + `llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-materials`** (Swift 6)~~ *(Complete)*
 - **Slice 4.3:** Refactor, add `go test -coverprofile` + HTML (`make coverage`), & expand unit tests for **`rivendell-forge-identity`** (Go)
 - **Slice 4.4:** Refactor, add `cargo-llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-smiths`** (Rust)
 - *(Then Slice 5 — Commissions)* Design and build **`commissions`** (invoking `materials` synchronously over internal gRPC `:9093`, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`).
