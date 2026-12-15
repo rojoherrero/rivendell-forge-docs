@@ -1,19 +1,19 @@
 # Slice 3 Spec — Single-Origin Gateway & Forge Web UI (`rivendell-forge-web`)
 
-> **Status:** Approved  
-> **Depends on:** [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [Spec 001](001-identity-service.md), [Spec 002](002-smiths-service.md), [openapi/identity-v1.yaml](../openapi/identity-v1.yaml), [openapi/smiths-v1.yaml](../openapi/smiths-v1.yaml).
+> **Status:** Implemented *(Slice 3 Parts 1 & 2)*  
+> **Depends on:** [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [Spec 001](001-identity-service.md), [Spec 002](002-smiths-service.md), [Spec 004](004-materials-service.md), [openapi/identity-v1.yaml](../openapi/identity-v1.yaml), [openapi/smiths-v1.yaml](../openapi/smiths-v1.yaml), [openapi/materials-v1.yaml](../openapi/materials-v1.yaml).
 
 ## 1. Goals
 
 1. Expose the entire local Forge stack through a single-origin **Caddy Gateway** on `http://localhost:8080` with `X-Request-Id` propagation and zero CORS configuration.
 2. Add a steward-only paginated **`GET /v1/identities`** endpoint to `rivendell-forge-identity` so stewards can browse and manage all accounts (including `steward` and `patron` users not present in `smiths`).
-3. Build **`rivendell-forge-web`** (React + TypeScript + Vite + Tailwind v4 + TanStack Query + `openapi-typescript`/`openapi-fetch`) providing a complete role-aware UI for `identity` and `smiths` in a Dark Elven Twilight Forge aesthetic.
+3. Build **`rivendell-forge-web`** (React + TypeScript + Vite + Tailwind v4 + TanStack Query + `openapi-typescript`/`openapi-fetch`) providing a complete role-aware UI for `identity`, `smiths`, and `materials` in a Dark Elven Twilight Forge aesthetic.
 
 ## 2. Non-Goals
 
-- Custom BFF cookie translation or Valkey rate limiting (kept out of the Caddy proxy so gateway remains 100% swappable).
-- Commissions, Materials, Workshop, or Lorekeeper screens (future slices).
-- Playwright browser E2E suite (Vitest + React Testing Library + live Compose smoke check suffice for Slice 3).
+- Custom BFF cookie translation, edge JWT verification, or rate limiting (kept out of the baseline Caddy proxy; revisited in the future Edge Gateway evolution).
+- Commissions, Treasury, Procurement, Workshop, or Lorekeeper screens (future slices).
+- Playwright browser E2E suite (Vitest + React Testing Library + live Compose smoke check suffice).
 
 ## 3. Backend Prerequisite — `GET /v1/identities` (`rivendell-forge-identity`)
 
@@ -31,8 +31,10 @@
 | --- | --- | --- |
 | `/v1/auth/*`, `/v1/identities`, `/v1/identities/*`, `/.well-known/jwks.json` | `identity:8081` | Preserves or generates `X-Request-Id` |
 | `/v1/smiths`, `/v1/smiths/*` | `smiths:8082` | Preserves or generates `X-Request-Id` |
+| `/v1/materials`, `/v1/materials/*` | `materials:8083` | Preserves or generates `X-Request-Id` |
 | `/health/identity` | `identity:8081/readyz` | Readiness probe for UI status pill |
 | `/health/smiths` | `smiths:8082/readyz` | Readiness probe for UI status pill |
+| `/health/materials` | `materials:8083/readyz` | Readiness probe for UI status pill |
 | `/*` | `web:80` | Static SPA served by `rivendell-forge-web` |
 
 ## 5. Web UI Screens & Capabilities
@@ -56,8 +58,12 @@
    - **Onboard Identity modal** (`POST /v1/identities`): email, display name, password, role checkboxes; displays an event-sync toast (*"Identity created — syncing to Forge Roster..."*) and invalidates `smiths` query cache shortly after when `smith` or `master_smith` is assigned.
    - **Manage Roles modal** (`PUT /v1/identities/{id}/roles`): role checkboxes, surfaces `409` last-steward guard cleanly.
    - **Deactivate dialog** (`POST /v1/identities/{id}/deactivate`): optional reason, surfaces `409` last-steward guard cleanly.
-5. **Service Health Pill (Sidebar/Footer):**
-   - Polls `/health/identity` and `/health/smiths` periodically and shows live green/amber status dots for both Go and Rust services.
+5. **Materials Vault (`/materials`):**
+   - Available to all authenticated roles; displays catalog cards with rarity and low-stock indicators (`GET /v1/materials`).
+   - `steward` / `master_smith` can create materials (`POST /v1/materials`) and record restocks/adjustments (`POST /v1/materials/{id}/adjustments`).
+   - Forge staff (`steward`, `master_smith`, `smith`) can inspect append-only stock movement history (`GET /v1/materials/{id}/movements`) and active/historical reservations (`GET /v1/materials/reservations`).
+6. **Service Health Pill (Sidebar/Footer):**
+   - Polls `/health/identity`, `/health/smiths`, and `/health/materials` periodically and shows live green/amber status dots for Go, Rust, and Swift services.
 
 ## 6. Acceptance Criteria
 

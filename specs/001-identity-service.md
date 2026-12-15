@@ -1,10 +1,10 @@
 # Spec 001: Identity Service (`rivendell-forge-identity`)
 
-- **Status:** Approved
-- **Slice:** Slice 1
+- **Status:** Implemented *(Slice 1 + Slice 2.5 Transactional Outbox + Slice 3 `GET /v1/identities`)*
+- **Slice:** Slice 1 *(hardened in Slices 2.5 & 3)*
 - **Language:** Go
 - **Repository:** `rivendell-forge-identity`
-- **Default Local Port:** `8081` (reserving `8080` for the future Slice 3 API Gateway)
+- **Default Local Port:** `8081` (behind `:8080` Caddy Gateway)
 - **Related ADRs:** [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md)
 - **Contracts:** [OpenAPI](../openapi/identity-v1.yaml) | [Protobuf Events](../proto/forge/identity/v1/events.proto)
 
@@ -14,11 +14,10 @@
 
 Provide centralized authentication, RBAC role management, Ed25519 JWT/JWKS issuance, revocable refresh tokens, and identity lifecycle events over NATS JetStream so downstream services (starting with `smiths` in Slice 2) can authenticate requests statelessly and react to worker onboarding/deactivation.
 
-## 2. Non-Goals (Slice 1)
+## 2. Non-Goals
 
-- Self-service public registration or email verification (a `steward` provisions identities in Slice 1).
+- Self-service public registration or email verification (a `steward` provisions identities).
 - Password reset emails, MFA/WebAuthn, or OAuth2/OIDC social login.
-- Transactional Outbox (scheduled as Slice 2.5 hardening; Slice 1 publishes directly to JetStream with explicit error logging/handling).
 - Fine-grained per-resource ABAC permissions (coarse RBAC roles only).
 
 ## 3. Domain Model (`identity` PostgreSQL Schema)
@@ -45,6 +44,18 @@ All tables live exclusively inside the `identity` schema owned by `identity_user
    - `revoked_at` (`TIMESTAMPTZ`, nullable)
    - `replaced_by_id` (`UUID`, nullable)
    - `created_at` (`TIMESTAMPTZ`, not null)
+4. **`outbox_events`** *(Transactional Outbox — Slice 2.5)*
+   - `id` (`BIGSERIAL`, primary key)
+   - `event_id` (`UUID`, unique, not null)
+   - `subject` (`TEXT`, not null)
+   - `correlation_id` (`TEXT`, not null, default `''`)
+   - `payload` (`BYTEA`, not null — serialized Protobuf event)
+   - `created_at` (`TIMESTAMPTZ`, not null)
+   - `published_at` (`TIMESTAMPTZ`, nullable)
+   - `attempts` (`INTEGER`, not null, default `0`)
+   - `last_error` (`TEXT`, nullable)
+   - `next_attempt_at` (`TIMESTAMPTZ`, not null)
+   - Partial index `idx_outbox_events_pending (next_attempt_at, id) WHERE published_at IS NULL`.
 
 ## 4. Cryptography & Token Lifecycle
 
@@ -78,10 +89,11 @@ Full request/response schemas are defined in [openapi/identity-v1.yaml](../opena
 | `POST /v1/auth/refresh` | Public (Refresh Token) | Rotates refresh token; returns new Access JWT + Refresh Token |
 | `POST /v1/auth/logout` | Public (Refresh Token) | Revokes the presented refresh token (idempotent `204`) |
 | `GET /v1/auth/me` | Authenticated | Returns caller's identity profile and current roles from DB |
-| `POST /v1/identities` | `steward` | Creates an identity with 1+ roles; publishes `IdentityCreated` |
+| `GET /v1/identities` | `steward` | Lists identities with optional `status`, `role`, `limit` (`1..100`, default `50`), and `offset` (`>= 0`) filters, ordered by `created_at ASC, id ASC` |
+| `POST /v1/identities` | `steward` | Creates an identity with 1+ roles; atomically enqueues `IdentityCreated` into `outbox_events` |
 | `GET /v1/identities/{identity_id}` | `steward` or self | Fetches identity details |
-| `PUT /v1/identities/{identity_id}/roles` | `steward` | Replaces roles (1+ required; prevents removing `steward` from the last active steward); publishes `IdentityRolesUpdated` |
-| `POST /v1/identities/{identity_id}/deactivate` | `steward` | Marks identity `deactivated` (prevents deactivating the last active steward), revokes all active refresh tokens, publishes `IdentityDeactivated` |
+| `PUT /v1/identities/{identity_id}/roles` | `steward` | Replaces roles (1+ required; prevents removing `steward` from the last active steward); atomically enqueues `IdentityRolesUpdated` |
+| `POST /v1/identities/{identity_id}/deactivate` | `steward` | Marks identity `deactivated` (prevents deactivating the last active steward), revokes all active refresh tokens, atomically enqueues `IdentityDeactivated` |
 
 ## 7. NATS JetStream Events
 
@@ -104,14 +116,14 @@ Full request/response schemas are defined in [openapi/identity-v1.yaml](../opena
 - **Deactivated account login/refresh:** Returns `401 Unauthorized` without leaking whether the email exists on login.
 - **Last active steward guard:** Rejects self-deactivation or removing `steward` role when it would leave zero active stewards (`409 Conflict`).
 - **Already deactivated identity:** `POST /v1/identities/{id}/deactivate` is idempotent (`200 OK` without emitting a duplicate deactivation event).
-- **NATS temporarily unavailable on write:** In Slice 1 (before Transactional Outbox in Slice 2.5), log a structured error with `event_id` and `identity_id` and return `503` or surface publish failure clearly—explicitly documented so Slice 2.5's Outbox upgrade solves it cleanly.
+- **NATS temporarily unavailable on write (Transactional Outbox):** Outbound events are persisted atomically in `outbox_events` inside the same Postgres transaction as the domain write (`UnitOfWork.WithinTx`). A background `OutboxRelay` (`FOR UPDATE SKIP LOCKED`, `250ms` fallback poll + immediate commit wakeup, bounded exponential backoff `1s`–`30s`) publishes to JetStream with `Nats-Msg-Id = event_id` for idempotent delivery.
 
 ## 9. Acceptance Criteria
 
-- [ ] Migrations run cleanly against the `identity` Postgres schema using `identity_user` (cannot touch `smiths` schema).
-- [ ] Initial `steward` bootstraps cleanly, logs in, and receives a valid Ed25519 Access JWT + Refresh Token.
-- [ ] `/.well-known/jwks.json` returns a valid JWKS that independently verifies the issued Access JWT.
-- [ ] Refresh token rotation works, and replaying an already-rotated token revokes the token family and returns `401`.
-- [ ] Creating a `smith`, updating roles, and deactivating the account each publish valid Protobuf events to `FORGE_IDENTITY` on NATS JetStream.
-- [ ] Multi-stage `Containerfile` builds a non-root `scratch` / `distroless/static:nonroot` image under 20 MB with `--healthcheck` support.
-- [ ] Unit tests (crypto/JWT/domain guards) and integration tests (real Postgres + NATS) pass via `go test ./...`.
+- [x] Migrations run cleanly against the `identity` Postgres schema using `identity_user` (cannot touch `smiths` schema).
+- [x] Initial `steward` bootstraps cleanly, logs in, and receives a valid Ed25519 Access JWT + Refresh Token.
+- [x] `/.well-known/jwks.json` returns a valid JWKS that independently verifies the issued Access JWT.
+- [x] Refresh token rotation works, and replaying an already-rotated token revokes the token family and returns `401`.
+- [x] Creating a `smith`, updating roles, and deactivating the account each atomically enqueue and relay valid Protobuf events via `outbox_events` to `FORGE_IDENTITY` on NATS JetStream.
+- [x] Multi-stage `Containerfile` builds a non-root `scratch` / `distroless/static:nonroot` image under 20 MB with `--healthcheck` support.
+- [x] Unit tests (crypto/JWT/domain guards/HTTP/NATS/Postgres fakes) and integration tests (real Postgres + NATS) pass via `make test` / `make test-integration`.

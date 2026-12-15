@@ -16,19 +16,22 @@ Central documentation, contracts, and local-infrastructure hub for **The Forge o
 ├── AGENTS.md                  # Cross-repo AI engineering playbook & conventions
 ├── docs/
 │   ├── vision.md              # Domain vision, roles & ubiquitous language
+│   ├── retrospectives.md      # Post-slice AI engineering lessons & pitfalls
 │   └── adr/                   # Architecture Decision Records
-├── specs/                     # Concise vertical-slice specifications
-├── proto/                     # Shared Protobuf event contracts managed with Buf
+├── specs/                     # Work done: living specifications of implemented services
+├── proto/                     # Shared Protobuf event & gRPC contracts (Buf)
 ├── openapi/                   # REST/JSON OpenAPI specs per service
 ├── bruno/                     # Native Bruno API collections & manual test recipes
-├── infra/                     # Shared local Podman Compose (Postgres + NATS)
-└── dev/                       # Active working proposals, progress log & AI retrospectives
+├── infra/                     # Shared local Podman Compose (Postgres + NATS + Caddy)
+└── dev/                       # Work to be done: roadmap (with icebox) & active/planned slices
 ```
 
 ## Service Repositories (Polyrepo under `rivendell-project/`)
 
-Each microservice lives in its own sibling repository under `rivendell-project/` and consumes `.proto` contracts from this repo via local `buf generate`:
+Each service lives in its own sibling repository under `rivendell-project/` and consumes `.proto` / OpenAPI contracts from this repo:
 
-1. **[`rivendell-forge-identity`](https://github.com/rojoherrero/rivendell-forge-identity)** *(Slice 1 — Go, Complete)*: Authentication, Ed25519 JWT + JWKS, revocable refresh tokens, RBAC roles, identity lifecycle events.
-2. **[`rivendell-forge-smiths`](https://github.com/rojoherrero/rivendell-forge-smiths)** *(Slice 2 — Rust, Complete)*: Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation.
-3. *Future services*: `commissions`, `materials` *(Swift + internal gRPC)*, `workshop`, `lorekeeper` (AI).
+1. **[`rivendell-forge-identity`](https://github.com/rojoherrero/rivendell-forge-identity)** *(Slice 1 — Go)*: Authentication, Ed25519 JWT + JWKS, revocable refresh tokens, RBAC roles, identity lifecycle events.
+2. **[`rivendell-forge-smiths`](https://github.com/rojoherrero/rivendell-forge-smiths)** *(Slice 2 — Rust)*: Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation.
+3. **[`rivendell-forge-web`](https://github.com/rojoherrero/rivendell-forge-web)** *(Slice 3 — React/TypeScript)*: Single-origin Dark Elven Twilight Forge UI behind the Caddy gateway (`:8080`).
+4. **[`rivendell-forge-materials`](https://github.com/rojoherrero/rivendell-forge-materials)** *(Slice 3 — Swift 6)*: Raw-material ledger and atomic stock reservations (REST `:8083` + internal gRPC `:9093`).
+5. *Planned (see [dev/roadmap.md](dev/roadmap.md))*: OpenTelemetry (Slice 5), `commissions` (Slice 6), Patron Portal `rivendell-forge-portal` (Slice 7), `treasury` (Slice 8), `procurement` (Slice 9), Edge Gateway & Microfrontends (Slice 10), `lorekeeper` AI (Slice 11).

@@ -1,6 +1,6 @@
 # Slice 4 — Refactoring, Code Quality & Unit Test Coverage
 
-> **Status:** Ready for Execution (Targets locked 2026-12-14)  
+> **Status:** In Progress (4.1–4.3 Complete; 4.4–4.5 Remaining — incorporates 2026-12-14 plan review & toolchain guardrails)  
 > **Goal:** Pause new service creation to split oversized files/classes/components, flatten deeply nested control-flow and JSX blocks, and raise unit test coverage across all 4 existing applications (`web`, `materials`, `identity`, `smiths`), keeping external contracts (OpenAPI, Protobuf, Postgres schemas) and all unit/integration/container checks 100% green.
 
 ## 1. Locked Targets & Guiding Principles
@@ -9,8 +9,7 @@
 - **Early returns & guard clauses:** Replace nested `if`/`else` and deep closure pyramids with flat guard clauses and small, single-responsibility helper functions/methods.
 - **File-size guardrail:** Aim for **~150–300 LOC** per cohesive file, with a **hard ceiling of 350 LOC** for non-test, non-generated source files. Split god-files along domain/feature boundaries (modals/drawers/cards in React, sub-services/repositories/route groups in Swift/Go/Rust).
 - **Unit test coverage target:**
-  - Target **≥ 80% unit coverage** across `domain/`, `app/`, and non-DB adapters (`http`, `grpc`, `jwks`, `crypto`, `codec`, `web` components/hooks/client).
-  - Log **before/after whole-repo unit coverage deltas** (acknowledging that raw SQL Postgres adapters and `main` wiring are verified by integration tests rather than unit mocks).
+  - Target **≥ 80% unit coverage** both across `domain/`, `app/`, and non-DB adapters (`http`, `grpc`, `jwks`, `crypto`, `codec`, `web` components/hooks/client) **and** on whole-repo lines/statements (logging before/after deltas).
   - Keep `make coverage` **informational** for now (terminal summary + browsable HTML + machine-readable profile); enforce hard pass/fail thresholds only after baselines settle.
 - **3-step commit & safety rhythm per repo:**
   1. Add `make coverage` + `coverage/` ignore rules (`.gitignore` & `.containerignore`) and capture baseline metrics.
@@ -66,7 +65,31 @@ Every repo gets a uniform, **informational** **`make coverage`** target that exc
 | **4.3 `rivendell-forge-identity`** | Built-in **`go test -race -coverpkg=./internal/...,./cmd/... -coverprofile`** + **`go tool cover -html`** (filter out `sqlcgen/` & `internal/gen/` while preserving the `mode: atomic` header line) | `coverage/index.html`, `coverage/coverage.out` | HTTP handlers (`httptest` with fake services: login, refresh, logout, `/me`, JWKS, list/create/roles/deactivate identities, error-to-HTTP mapping, `X-Request-Id` middleware), **`internal/adapter/crypto`** (Ed25519 signing/verification/expiry/tampering, JWKS output, Argon2id), `daily_log` rollover/error handling, `auth_service` expired/revoked refresh & token reuse, `EventMetadata` correlation propagation; split `service_test.go`. |
 | **4.4 `rivendell-forge-smiths`** | **`cargo-llvm-cov`** (prereq: `rustup component add llvm-tools-preview` + `cargo install cargo-llvm-cov`; `--ignore-filename-regex '(src/gen/\|tests/)'`; normalize HTML output to `coverage/index.html` + `--lcov`) | `coverage/index.html`, `coverage/lcov.info` | HTTP Axum handlers (`tower::ServiceExt::oneshot` with fake services: all routes, query filters, RBAC extractors, error responses), `consumer.rs` extracted decode/dispatch/retry/DLQ stages, `jwks` caching/expiry/signature-mismatch refresh & invalid token cases, `domain` validation rules, `daily_log` rollover. |
 
-## 4. Execution Checklist & Definition of Done
+## 4. Slice 4.5 — Ephemeral Independent Test Stack (`infra/compose.test.yml`)
+
+> **Status:** Scheduled after Slice 4.4 (`smiths`), before Slice 5 (OpenTelemetry)  
+> **Related:** [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md)
+
+### Problem
+Integration tests in `rivendell-forge-identity`, `rivendell-forge-smiths`, and `rivendell-forge-materials` currently target the main development Compose stack (`infra/compose.yml`: Postgres `:5432` with persistent `postgres_data`, NATS `:4222` with persistent `nats_data`):
+1. Test cleanup (`TRUNCATE ... CASCADE`) wipes live/seeded development data in the shared dev database.
+2. Running `make test-integration` fails whenever the main dev Compose stack is stopped.
+
+### Proposed Solution
+Add a lightweight, self-contained **`infra/compose.test.yml`** (Compose project `rivendell-forge-test`) spinning up **RAM-backed (`tmpfs`), volume-free** containers on non-conflicting ports:
+- **`postgres-test`** (`postgres:17-alpine`) on **`127.0.0.1:5433`** with `tmpfs: /var/lib/postgresql/data`, mounting `./postgres/init:/docker-entrypoint-initdb.d:ro,Z` so schema/role isolation tests run verbatim.
+- **`nats-test`** (`nats:2-scratch`, `-js -sd /tmp/nats`) on **`127.0.0.1:4223`** with `tmpfs: /tmp/nats`.
+
+Wire `make test-integration` across `materials`, `identity`, and `smiths` to:
+1. Start `compose.test.yml` and wait for `postgres-test` healthcheck (~2–3s on `tmpfs`),
+2. Run integration tests against `localhost:5433` and `nats://localhost:4223`,
+3. Always tear down (`podman-compose -f .../compose.test.yml down -v`) via `trap ... EXIT`.
+
+Benefits: zero risk to dev data, identical polyglot parity across Go/Rust/Swift (no Testcontainers SDKs or `podman.socket`/SELinux Ryuk friction), and ~2–3s boot/teardown.
+
+---
+
+## 5. Execution Checklist & Definition of Done
 
 Follow the 3-step rhythm per repo: **(1) `make coverage` + baseline → (2) characterization tests + mechanical refactor → (3) expanded unit tests + `AGENTS.md` update**.
 
@@ -86,11 +109,10 @@ Follow the 3-step rhythm per repo: **(1) `make coverage` + baseline → (2) char
   - Add `make coverage` (`cargo-llvm-cov` → `coverage/index.html` + `coverage/lcov.info`), ignore `coverage/`, capture baseline.
   - Add HTTP/consumer characterization tests, then flatten `consumer.rs`, split `outbox.rs`, tidy `identity_sync.rs` & `smith_service.rs`, and implement required rate-limited JWKS refresh-on-signature-mismatch (all non-test source files ≤ 350 LOC).
   - Expand HTTP, consumer, JWKS, domain, and logging unit tests to ≥ 80% on `domain/`/`app/`/non-DB adapters; update repo `AGENTS.md`; verify `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `make coverage`, and `cargo test -- --ignored --test-threads=1`.
-- [ ] **Slice 4.5 — Ephemeral Independent Integration Test Stack ([ephemeral-test-infra-proposal.md](ephemeral-test-infra-proposal.md)):**
+- [ ] **Slice 4.5 — Ephemeral Independent Integration Test Stack (Section 4 above):**
   - Add `infra/compose.test.yml` (project `rivendell-forge-test`) with RAM-backed `tmpfs` `postgres:17-alpine` (`127.0.0.1:5433`, reusing `./postgres/init/01-init-schemas.sh`) and `nats:2-scratch` (`127.0.0.1:4223`, `-js -sd /tmp/nats`) so integration tests never depend on or truncate the main dev Compose stack.
   - Wire `make test-integration` across `rivendell-forge-materials` (Swift), `rivendell-forge-identity` (Go), and `rivendell-forge-smiths` (Rust) to spin up `compose.test.yml`, run integration tests against `:5433`/`:4223`, and tear down via `trap ... EXIT`; verify all 3 integration suites pass cleanly in isolation.
 - [ ] **Container & E2E Smoke Verification:**
   - Verify `Containerfile` builds across all 4 repos (`coverage/` excluded from build context) and run `podman-compose up -d --build` in `rivendell-forge-docs/infra/` for a live E2E smoke test on `http://localhost:8080`.
 - [ ] **Wrap-up & Docs Hygiene (`rivendell-forge-docs`):**
-  - Record Slice 4.1–4.4 before/after metrics (max file sizes, unit test counts, domain/app/non-DB adapter coverage %, and whole-repo unit coverage deltas) in `dev/progress-log.md` and learnings in `dev/retrospectives.md`.
-  - Refresh stale doc references in `README.md` (add Swift/`materials` and `web`) and `AGENTS.md` / `dev/architecture-proposal.md` (update `nats-io/nats.swift` references to the pure SwiftNIO NATS 2.x producer locked in ADR 0010).
+  - Update affected `specs/` (e.g., `smiths` JWKS refresh-on-mismatch in `specs/002-smiths-service.md`), record Slice 4 learnings & metrics in `docs/retrospectives.md`, check off Slice 4 in `dev/roadmap.md`, and remove `dev/slice-4-refactoring-plan.md` once done.

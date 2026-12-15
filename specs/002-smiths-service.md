@@ -1,7 +1,7 @@
 # Spec 002: Smiths / Workforce Service (`rivendell-forge-smiths`)
 
-- **Status:** Approved
-- **Slice:** Slice 2
+- **Status:** Implemented *(Slice 2 + Slice 2.5 Transactional Outbox & `FORGE_DLQ`)*
+- **Slice:** Slice 2 *(hardened in Slice 2.5)*
 - **Language:** Rust
 - **Repository:** `rivendell-forge-smiths`
 - **Default Local Port:** `8082`
@@ -18,11 +18,10 @@ Manage the Forge of Rivendell's artisan workforce (`smiths`) in Rust while provi
 2. **Idempotent event-driven onboarding & deactivation** — consume Protobuf lifecycle events from `FORGE_IDENTITY` over NATS JetStream, automatically provisioning/updating/deactivating smith profiles with Postgres-backed `processed_events` deduplication inside the same `UnitOfWork` (`TxScope`) transaction.
 3. **Workforce enrichment & discovery REST API** — allow stewards and master smiths to enrich ranks, specialties, and bios; allow smiths to update their own availability; allow authenticated users to browse/filter the forge roster; emit `FORGE_SMITHS` domain events for downstream services (Slices 3+).
 
-## 2. Non-Goals (Slice 2)
+## 2. Non-Goals
 
-- Commission assignment, workload capacity scheduling, or shift calendars (deferred to `commissions` / `workshop` in Slice 3+).
+- Commission assignment, workload capacity scheduling, or shift calendars (owned by `commissions` / `workshop` in future slices).
 - Creating user accounts or managing passwords/roles directly in `smiths` (remains exclusively in `identity`).
-- Transactional Outbox for outbound `FORGE_SMITHS` events (deferred to Slice 2.5 hardening; Slice 2 publishes directly to JetStream after DB commit with structured error logging).
 - Synchronous HTTP calls to `identity` for profile lookups (only `/.well-known/jwks.json` is fetched and cached).
 
 ## 3. Domain Model (`smiths` PostgreSQL Schema)
@@ -48,6 +47,8 @@ All tables live exclusively inside the `smiths` schema owned by `smiths_user` (s
    - `event_id` (`UUID`, primary key — `EventMetadata.event_id`)
    - `event_type` (`TEXT`, not null)
    - `processed_at` (`TIMESTAMPTZ`, not null)
+4. **`outbox_events`** *(Transactional Outbox — Slice 2.5)*
+   - Same schema as `identity.outbox_events` (`id`, `event_id`, `subject`, `correlation_id`, `payload`, `created_at`, `published_at`, `attempts`, `last_error`, `next_attempt_at` + partial pending index). Outbound `FORGE_SMITHS` events are enqueued via `SmithTx::enqueue_event` inside the same DB transaction and published by a background `OutboxRelay` (`FOR UPDATE SKIP LOCKED`, `tokio::sync::Notify` commit wakeup, bounded exponential backoff `1s`–`30s`).
 
 ## 4. Stateless JWT / JWKS Verification
 
@@ -70,8 +71,11 @@ All tables live exclusively inside the `smiths` schema owned by `smiths_user` (s
 - **Transactional Idempotency:** Every event is handled inside a single `UnitOfWork` (`TxScope`):
   1. Insert `(event_id, event_type, now)` into `processed_events` with `ON CONFLICT (event_id) DO NOTHING`.
   2. If 0 rows were inserted, the event was already processed — commit/drop tx and `ack` immediately without side effects or duplicate outbound events.
-  3. Otherwise apply the domain mutation, commit `TxScope`, publish any resulting `FORGE_SMITHS` event (propagating `correlation_id` and setting `causation_id = incoming.metadata.event_id`), and `ack`.
-  4. On transient DB error, `nak` with short delay so JetStream redelivers; on malformed Protobuf payload (poison pill), log structured error and `term` so it does not block the consumer infinitely.
+  3. Otherwise apply the domain mutation, enqueue any resulting `FORGE_SMITHS` event into `outbox_events` (propagating `correlation_id` and setting `causation_id = incoming.metadata.event_id`), commit `TxScope`, and `ack`.
+  4. **Retry & Dead-Letter Queue (`FORGE_DLQ`, subjects `forge.dlq.>`):**
+     - `max_deliver` (`NATS_MAX_DELIVER`, default `5`) and `nak_delay` (`NATS_NAK_DELAY_MS`, default `2000` ms).
+     - **Decode error (poison pill):** Publish raw payload to `forge.dlq.smiths.<original_subject>` with diagnostic headers (`Nats-Msg-Id`, `X-DLQ-Original-Subject`, `X-DLQ-Consumer`, `X-DLQ-Reason: decode_error`, `X-DLQ-Error`, `X-DLQ-Delivery-Count`, `X-Correlation-Id`), then `AckKind::Term` (or `Nak` if DLQ publish fails so no message is lost).
+     - **Handler error (transient):** If `delivered >= max_deliver`, publish to `FORGE_DLQ` (`X-DLQ-Reason: max_deliver_exceeded`) and `Term`; otherwise `AckKind::Nak(Some(nak_delay))`.
 
 ### Event Reaction Rules
 
@@ -127,12 +131,12 @@ Full request/response schemas are defined in [openapi/smiths-v1.yaml](../openapi
 
 ## 9. Acceptance Criteria
 
-- [ ] Embedded `sqlx::migrate!()` migrations run cleanly against the `smiths` Postgres schema using `smiths_user` (cannot touch `identity` or `public`).
-- [ ] `buf generate` produces Rust Protobuf bindings in `src/gen/proto/` for `forge.common.v1`, `forge.identity.v1`, and `forge.smiths.v1`.
-- [ ] Creating a `smith` in `rivendell-forge-identity` (Go) automatically provisions a `smith` profile in `rivendell-forge-smiths` (Rust) via NATS JetStream and emits `forge.smiths.v1.onboarded`.
-- [ ] Re-delivering an already processed `event_id` is safely ignored via `processed_events`.
-- [ ] Stateless Ed25519 JWT/JWKS authentication verifies tokens issued by `identity` and enforces RBAC (`steward`, `master_smith`, `smith`, `patron`).
-- [ ] Enriching rank/specialties/bio (`PATCH`) and updating availability (`PUT`) persist changes and publish valid Protobuf events to `FORGE_SMITHS`.
-- [ ] Promoting or deactivating an identity in `identity` synchronizes rank/active status in `smiths` and emits `SmithProfileUpdated` / `SmithDeactivated`.
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (unit fakes), and `cargo test -- --ignored` (integration against Postgres + NATS) all pass.
-- [ ] Multi-stage `Containerfile` (`rust:alpine` `musl` → `gcr.io/distroless/static-debian12:nonroot`) builds a slim non-root image (< 25 MB) with `--healthcheck` support and runs cleanly in `infra/compose.yml`.
+- [x] Embedded `sqlx::migrate!()` migrations run cleanly against the `smiths` Postgres schema using `smiths_user` (cannot touch `identity` or `public`).
+- [x] `buf generate` produces Rust Protobuf bindings in `src/gen/proto/` for `forge.common.v1`, `forge.identity.v1`, and `forge.smiths.v1`.
+- [x] Creating a `smith` in `rivendell-forge-identity` (Go) automatically provisions a `smith` profile in `rivendell-forge-smiths` (Rust) via NATS JetStream and emits `forge.smiths.v1.onboarded` via `outbox_events`.
+- [x] Re-delivering an already processed `event_id` is safely ignored via `processed_events`; corrupt poison pills and exhausted retries (`max_deliver`) route cleanly to `FORGE_DLQ`.
+- [x] Stateless Ed25519 JWT/JWKS authentication verifies tokens issued by `identity` and enforces RBAC (`steward`, `master_smith`, `smith`, `patron`).
+- [x] Enriching rank/specialties/bio (`PATCH`) and updating availability (`PUT`) persist changes and relay valid Protobuf events via Transactional Outbox to `FORGE_SMITHS`.
+- [x] Promoting or deactivating an identity in `identity` synchronizes rank/active status in `smiths` and emits `SmithProfileUpdated` / `SmithDeactivated`.
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (unit fakes), and `cargo test -- --ignored` (integration against Postgres + NATS) all pass.
+- [x] Multi-stage `Containerfile` (`rust:alpine` `musl` → `gcr.io/distroless/static-debian12:nonroot`) builds a slim non-root image (< 25 MB) with `--healthcheck` support and runs cleanly in `infra/compose.yml`.

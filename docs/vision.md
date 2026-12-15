@@ -26,14 +26,15 @@ The Forge of Rivendell crafts and reforges legendary arms, armor, and artifacts 
 | `smith` | Forge worker — updates own availability/progress and works assigned forge jobs. |
 | `patron` | External requester (Elf-lord, Ranger, emissary) — submits and tracks commissions. |
 
-## Bounded Contexts (Incremental Build Order)
+## Bounded Contexts
 
-1. **Identity (`identity`, Go — Slice 1):** Authentication (Argon2id), short-lived Ed25519 Access JWTs + JWKS, revocable DB-backed Refresh Tokens, RBAC roles, and identity lifecycle events.
-2. **Smiths / Workforce (`smiths`, Rust — Slice 2):** Forge worker roster, specialties, ranks, and availability; auto-provisioned and deactivated via Identity NATS events and enriched via REST API.
-3. **Materials (`materials`, Swift — Slice 3):** Scarce raw-material ledger and atomic stock reservations (exposing internal gRPC per ADR 0008 + REST).
-4. **Commissions *(Planned — Slice 5)*:** Patron order intake, material reservation (gRPC to `materials`), smith coordination, and lifecycle tracking.
-5. **Treasury / Billing (`treasury` — *Planned — Slice 6*):** Commercial payment collection for commissions — invoices, deposits, final settlements, refunds, and revenue ledger (we are a for-profit forge!).
-6. **Procurement / Suppliers (`procurement` — *Planned — Slice 7*):** Consumes `LowStockDetected` events from `materials` to automatically issue deduplicated purchase orders to external providers, track deliveries, and restock the vault upon receipt.
-7. **Edge Gateway & Microfrontends Refactoring *(Planned — Slice 8)*:** Second architectural refactoring round upgrading the edge gateway (evaluating custom **`xcaddy`** Go plugins, **Traefik**, or **Envoy**) and evolving `rivendell-forge-web` into a thin App Shell (Host) + independently deployable domain Remotes via runtime Module Federation (`@module-federation/vite`). Tracked in [dev/slice-8-microfrontends-plan.md](../dev/slice-8-microfrontends-plan.md).
-8. **Workshop *(Planned)*:** Furnace/smith scheduling and forging stage state machine.
-9. **Lorekeeper *(Planned AI Service — Slice 9)*:** AI-powered schematic search (`pgvector`) and commission/forging advisor.
+*(See [dev/roadmap.md](../dev/roadmap.md) for the incremental slice schedule, tech stack summary, and platform milestones.)*
+
+- **Identity (`identity`):** Authentication (Argon2id), short-lived Ed25519 Access JWTs + JWKS, revocable DB-backed Refresh Tokens, RBAC roles, and identity lifecycle events.
+- **Smiths / Workforce (`smiths`):** Forge worker roster, specialties, ranks, and availability; auto-provisioned and deactivated via Identity events and enriched via REST API.
+- **Materials (`materials`):** Scarce raw-material ledger and atomic stock reservations (internal gRPC + REST).
+- **Commissions (`commissions`):** Patron order intake, material reservation, smith coordination, and lifecycle tracking.
+- **Treasury / Billing (`treasury`):** Commercial payment collection for commissions — invoices, deposits, final settlements, refunds, and revenue ledger (we are a for-profit forge!).
+- **Procurement / Suppliers (`procurement`):** Consumes low-stock events from `materials` to issue deduplicated purchase orders to external providers, track deliveries, and restock the vault upon receipt.
+- **Workshop (`workshop`):** Furnace/smith scheduling and forging stage state machine.
+- **Lorekeeper (`lorekeeper`, AI):** AI-powered schematic search (`pgvector`) and commission/forging advisor.
