@@ -139,3 +139,4 @@ Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) — in
 - **Slice 4.4:** Refactor, add `cargo-llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-smiths`** (Rust)
 - **Slice 4.5:** Add independent ephemeral `tmpfs` Postgres (`:5433`) + NATS (`:4223`) test stack (`infra/compose.test.yml`) and wire `make test-integration` across `materials`, `identity`, and `smiths` ([dev/ephemeral-test-infra-proposal.md](ephemeral-test-infra-proposal.md))
 - *(Then Slice 5 — Commissions)* Design and build **`commissions`** (invoking `materials` synchronously over internal gRPC `:9093`, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`).
+- *(On the Radar / Icebox — Unscheduled)* Optional zero-cost static analysis / SonarCloud / native linter options captured for reference in [dev/code-quality-gates-proposal.md](code-quality-gates-proposal.md).
