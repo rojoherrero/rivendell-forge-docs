@@ -120,11 +120,22 @@ Chronological log of completed work sessions, milestones, and handoff notes for 
   - **`Domain/` + `App/` + non-DB adapters line coverage:** **99.33%** (`Domain/*` 100%, `App/*` 99.61–100%, `HTTP/*` 98.47–100%, `GRPC/*` 100%, `NATS/*` 96.47–100%, `JWKS` 98.98%, `OutboxRelay` 98.59%, `ReservationSweeper` 100%, `Config` 100%, `DailyJSONLogHandler` 96.21%).
 - **Verification & Docs:** Updated `rivendell-forge-materials/{AGENTS.md,README.md,dev/work-log.md}` and logged cross-repo ephemeral test-stack proposal in [dev/ephemeral-test-infra-proposal.md](ephemeral-test-infra-proposal.md); verified `make test`, `make coverage`, and `make build-image` (`rivendell-forge-materials:local`).
 
+### 2026-12-15 — Slice 4.3: `rivendell-forge-identity` Refactoring & Unit Test Coverage *(Complete)*
+- **Coverage Tooling & Quality Gates (`Makefile`):** Added native Go `make coverage` (`go test -race -coverpkg=./internal/...,./cmd/...` filtered to exclude `sqlcgen/` and `internal/gen/` while preserving `mode: atomic`, writing `coverage/coverage.out` + `coverage/index.html`) and `make vet` (`go vet ./...`); ignored `coverage/` in `.gitignore` and `.containerignore`.
+- **SOLID / SRP & DIP Refactor (100% API & contract preserving):**
+  - Enabled `emit_interface: true` in `sqlc.yaml` (`sqlcgen.Querier`), introduced narrow consumer interfaces (`AuthUseCases`, `IdentityUseCases`) in `internal/adapter/http` and `jetStreamMsgPublisher` in `internal/adapter/nats`.
+  - Split `handler.go` (539 LOC) → 5 SRP files (`server.go`, `dto.go`, `middleware.go`, `auth_handlers.go`, `identity_handlers.go`), `repositories.go` (380 LOC) + `outbox_relay.go` (269 LOC) → `unit_of_work.go`, `identity_repo.go`, `refresh_token_repo.go`, `outbox_repo.go`, and pure `outbox_relay.go`, `identity_service.go` (343 LOC) → 3 files (`identity_service.go`, `identity_bootstrap.go`, `identity_lifecycle.go`), flattened `auth_service.go`, split `nats/{codec,publisher}.go`, and extracted `cmd/identity/config.go`.
+  - Reduced max non-test, non-generated source file from **539 LOC → 252 LOC** (`internal/app/auth_service.go`); all 28 source files are strictly **≤ 350 LOC**.
+- **Unit Test Expansion & Metrics:**
+  - Split `internal/app/service_test.go` (691 LOC) into `fakes_test.go`, `auth_service_test.go`, `identity_service_test.go` and added unit suites across `domain`, `http`, `crypto`, `nats`, `postgres`, and `cmd/identity`.
+  - **Whole-repo (`internal/` + `cmd/`) statement coverage delta:** **30.0% → 80.04%** (+50.04 pp); **`internal/` total:** **87.61%** (`domain` 100%, `crypto` 95.05%, `http` 90.35%, `app` 88.93%, `postgres` 79.46%, `nats` 77.08%, `cmd/identity/config.go` 100%).
+- **Verification & Docs:** Updated `rivendell-forge-identity/{AGENTS.md,README.md,dev/work-log.md}`; verified `make vet`, `make test` (`-race`), `make coverage`, `//go:build integration` compilation, and `make build-image` (`localhost/rivendell-forge-identity:local`).
+
 ### Next Up — Slice 4 (Remaining Sub-Slices)
 Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) — includes a uniform JaCoCo-equivalent **`make coverage`** HTML + LCOV report in every repo:
 - **Slice 4.1:** ~~Refactor, add `@vitest/coverage-v8` (`make coverage`), & expand unit tests for **`rivendell-forge-web`** (React/TS)~~ *(Complete)*
 - **Slice 4.2:** ~~Refactor, add `swift test --enable-code-coverage` + `llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-materials`** (Swift 6)~~ *(Complete)*
-- **Slice 4.3:** Refactor, add `go test -coverprofile` + HTML (`make coverage`), & expand unit tests for **`rivendell-forge-identity`** (Go)
+- **Slice 4.3:** ~~Refactor, add `go test -coverprofile` + HTML (`make coverage`), & expand unit tests for **`rivendell-forge-identity`** (Go)~~ *(Complete)*
 - **Slice 4.4:** Refactor, add `cargo-llvm-cov` (`make coverage`), & expand unit tests for **`rivendell-forge-smiths`** (Rust)
 - **Slice 4.5:** Add independent ephemeral `tmpfs` Postgres (`:5433`) + NATS (`:4223`) test stack (`infra/compose.test.yml`) and wire `make test-integration` across `materials`, `identity`, and `smiths` ([dev/ephemeral-test-infra-proposal.md](ephemeral-test-infra-proposal.md))
 - *(Then Slice 5 — Commissions)* Design and build **`commissions`** (invoking `materials` synchronously over internal gRPC `:9093`, coordinating smith assignments via NATS JetStream, and surfacing Commissions in `rivendell-forge-web`).

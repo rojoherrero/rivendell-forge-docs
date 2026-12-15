@@ -78,10 +78,10 @@ Follow the 3-step rhythm per repo: **(1) `make coverage` + baseline → (2) char
   - Add `make coverage` (`swift test --enable-code-coverage` + `llvm-cov` in `swift:6.3-noble` with `--scratch-path .build-coverage`), ignore `coverage/` & `.build-coverage/`, capture baseline.
   - Add characterization tests, then split `MaterialsService`, `PostgresUnitOfWork`, `OutboxRelay`, `MaterialsHTTPApp`, `MaterialsGRPCService`, and `NatsJetStreamPublisher` + flatten nested closures (all non-test source files ≤ 350 LOC; max 273 LOC).
   - Expand unit tests across 8 focused suites (HTTP, gRPC, `NatsJetStreamPublisher`, `JwksTokenVerifier`, `EventCodec`, `OutboxRelay`, `ReservationSweeper`, config/seeding) to **99.33%** on `Domain/`/`App/`/non-DB adapters (whole repo 29.16% → 81.23% lines); update repo `AGENTS.md`, `README.md`, and `dev/work-log.md`; verify `make test`, `make coverage`, and `make build-image`.
-- [ ] **Slice 4.3 — `rivendell-forge-identity` (Go):**
-  - Add `make coverage` (`go test -race -coverpkg=./internal/...,./cmd/... -coverprofile` + filtered `coverage/index.html` & `coverage/coverage.out`), ignore `coverage/`, capture baseline.
-  - Add HTTP characterization tests, then split `handler.go` and `repositories.go` + flatten `identity_service.go` (all non-test source files ≤ 350 LOC) and split `service_test.go`.
-  - Expand HTTP handler, `adapter/crypto`, `auth_service`, and `daily_log` unit tests to ≥ 80% on `domain/`/`app/`/non-DB adapters; update repo `AGENTS.md`; verify `make coverage` and `go test -race -tags=integration ./internal/integration/...`.
+- [x] **Slice 4.3 — `rivendell-forge-identity` (Go):**
+  - Add `make coverage` (`go test -race -coverpkg=./internal/...,./cmd/... -coverprofile` + filtered `coverage/index.html` & `coverage/coverage.out`) & `make vet`, ignore `coverage/`, capture baseline (30.0%).
+  - Enable `sqlc` `emit_interface: true` (`sqlcgen.Querier`), introduce HTTP/NATS DIP interfaces, split `handler.go`, `repositories.go`, `outbox_relay.go`, `identity_service.go`, `nats/publisher.go`, and `cmd/identity/main.go` (all non-test source files ≤ 350 LOC; max 252 LOC) and split `service_test.go`.
+  - Expand `http`, `crypto`, `nats`, `postgres`, `app`, `domain`, and `cmd/identity` unit tests to **80.04%** whole-repo (**87.61%** `internal/`); update repo `AGENTS.md`, `README.md`, and `dev/work-log.md`; verify `make vet`, `make test`, `make coverage`, `//go:build integration` build, and `make build-image`.
 - [ ] **Slice 4.4 — `rivendell-forge-smiths` (Rust):**
   - Add `make coverage` (`cargo-llvm-cov` → `coverage/index.html` + `coverage/lcov.info`), ignore `coverage/`, capture baseline.
   - Add HTTP/consumer characterization tests, then flatten `consumer.rs`, split `outbox.rs`, tidy `identity_sync.rs` & `smith_service.rs`, and implement required rate-limited JWKS refresh-on-signature-mismatch (all non-test source files ≤ 350 LOC).
