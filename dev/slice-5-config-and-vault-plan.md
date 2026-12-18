@@ -18,8 +18,8 @@
    - One-shot `openbao-init` + `openbao-agent` (`exit_after_auth = true`) runs on stack startup and exits immediately with zero persistent sidecar overhead:
      1. Auto-initializes & unseals OpenBao on first boot (dev bootstrap key persisted in `openbao_data`).
      2. Enables KV v2 (`secret/`), writes least-privilege HCL policies (`postgres`, `identity`, `smiths`, `materials`), enables AppRole auth, and creates per-service AppRoles.
-     3. Seeds missing secrets idempotently: Postgres admin & per-service DB passwords, `bootstrap_steward_password`, and an auto-generated Ed25519 PKCS#8 PEM `jwt_signing_private_key` (permanently solving ephemeral-key restarts from Slice 3).
-     4. Renders each service's secrets via OpenBao Agent (`exit_after_auth = true`) into its own dedicated RAM-backed named `tmpfs` volume (`secrets_postgres`, `secrets_identity`, `secrets_smiths`, `secrets_materials`) with `0400` permissions owned by `UID 65532` (`nonroot`).
+     3. Seeds missing secrets idempotently: **auto-generated strong random** Postgres admin & per-service DB passwords, an auto-generated persistent Ed25519 PKCS#8 PEM `jwt_signing_private_key`, and `bootstrap_steward_password` seeded from `BOOTSTRAP_STEWARD_PASSWORD` (default `mithril-steward-secret` for ergonomic local browser login).
+     4. Renders each service's secrets via OpenBao Agent (`exit_after_auth = true`) into its own dedicated RAM-backed named `tmpfs` volume (`secrets_postgres`, `secrets_identity`, `secrets_smiths`, `secrets_materials`) with `0400` permissions aligned to rootless Podman `keep-id:uid=65532,gid=65532` (never printing the dev root token in default `./up.sh` logs; retrieved on demand via `infra/bao-token.sh`).
    - Each microservice container mounts **only its own** `secrets_<service>` volume read-only (`:ro`) at `/run/secrets`:
      - `postgres`: `/run/secrets/postgres_password`, `/run/secrets/identity_db_password`, `/run/secrets/smiths_db_password`, `/run/secrets/materials_db_password` (used by `POSTGRES_PASSWORD_FILE` and `01-init-schemas.sh`).
      - `identity`: `/run/secrets/db_password`, `/run/secrets/jwt_signing_private_key`, `/run/secrets/bootstrap_steward_password`.
@@ -41,7 +41,10 @@
      2. `CONFIG_FILE` overlay (e.g., `infra/config/<service>.yaml` for Compose container hostnames like `postgres`, `nats`, `identity`)
      3. Explicit environment variables (`PORT`, `DATABASE_URL`, `NATS_URL`, etc.)
      4. `*_FILE` secret files (trimmed single/multi-line file contents; e.g., `DATABASE_PASSWORD_FILE`, `JWT_SIGNING_PRIVATE_KEY_FILE`, `BOOTSTRAP_STEWARD_PASSWORD_FILE`)
-   - **Fail-fast secret validation:** Remove all hardcoded fallback passwords from Go, Rust, and Swift source code (`identity_dev_pass`, `smiths_dev_pass`, `materials_dev_pass`). If neither `DATABASE_URL` nor `DATABASE_PASSWORD` / `DATABASE_PASSWORD_FILE` is supplied, fail immediately on startup with a clear error message.
+   - **Strict YAML decoding & fail-fast secret validation:**
+     - Reject unknown/misspelled YAML keys (`KnownFields(true)` in Go, `#[serde(deny_unknown_fields)]` in Rust, explicit key validation in Swift) and validate numeric/duration bounds on startup.
+     - Remove all hardcoded fallback passwords from Go, Rust, and Swift source code (`identity_dev_pass`, `smiths_dev_pass`, `materials_dev_pass`); fail fast if neither `DATABASE_URL` nor `DATABASE_PASSWORD` / `DATABASE_PASSWORD_FILE` is supplied.
+     - In `identity`, fail fast by default if `JWT_SIGNING_PRIVATE_KEY` / `JWT_SIGNING_PRIVATE_KEY_FILE` is missing (`auth.allow_ephemeral_jwt_key: false`), with explicit opt-in (`ALLOW_EPHEMERAL_JWT_KEY=true`) for ad-hoc local dev/tests.
 
 4. **Test & Local Dev Ergonomics:**
    - Unit tests (`make test`, `make coverage`) and isolated integration tests (`make test-integration` via `infra/compose.test.yml`) remain **100% OpenBao-free** — they pass test DB URLs / secrets via env vars or in-memory test fixtures.
@@ -52,11 +55,11 @@
 ## 2. Per-Repo Implementation Breakdown
 
 ### 5.1 — Docs & Infrastructure (`rivendell-forge-docs`)
-- [ ] Write **ADR 0011 — Externalized YAML Configuration & OpenBao Secrets Vault** (`docs/adr/0011-config-and-secrets-vault.md`).
+- [x] Write **ADR 0011 — Externalized YAML Configuration & OpenBao Secrets Vault** (`docs/adr/0011-config-and-secrets-vault.md`).
 - [ ] Add `openbao` + one-shot `openbao-init` (with HCL policies, AppRoles, and `openbao-agent` templates) + per-service `tmpfs` secret volumes (`secrets_postgres`, `secrets_identity`, `secrets_smiths`, `secrets_materials`) to `infra/compose.yml`.
 - [ ] Update `infra/postgres/init/01-init-schemas.sh` to read `*_DB_PASSWORD_FILE` (falling back to `*_DB_PASSWORD` env var so `compose.test.yml` keeps working unchanged!).
 - [ ] Add `infra/config/{identity,smiths,materials}.yaml` Compose environment overlays and remove plaintext passwords from `infra/compose.yml`.
-- [ ] Update `infra/up.sh` & `infra/down.sh` (`--reset` also clears `rivendell-forge_openbao_data`) and `infra/README.md` (document OpenBao UI on `http://localhost:8200` and secret layout).
+- [ ] Add `infra/bao-token.sh`, update `infra/up.sh` & `infra/down.sh` (`--reset` also clears `rivendell-forge_openbao_data`), and update `infra/README.md` (document OpenBao UI on `http://localhost:8200`, `bao-token.sh`, and secret layout).
 
 ### 5.2 — `rivendell-forge-identity` (Go)
 - [ ] Add `gopkg.in/yaml.v3` + `config/default.yaml` (baked into `Containerfile`).

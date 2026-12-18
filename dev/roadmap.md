@@ -38,6 +38,7 @@ flowchart LR
 | **Rust stack & tests** | `tokio` + `axum` + `tracing` (JSON), `sqlx` (runtime + `migrate!`, `rustls`), `async-nats` + `prost` (`buf`), unit fakes + `#[ignore]` integration tests + `clippy -D warnings` | [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md) |
 | **Swift stack & tests** | Swift 6 (`Hummingbird 2` + `grpc-swift-2` + `swift-service-lifecycle`), `postgres-nio` + embedded SQL migrations, pure SwiftNIO NATS 2.x JetStream producer, `swift-crypto` Ed25519 JWKS, `swift-log` JSON + `LOG_DIR`, unit fakes + gated Compose integration tests | [ADR 0010](../docs/adr/0010-swift-service-stack-and-testing.md) |
 | **Web UI & Gateway** | Thin Caddy reverse proxy (`:8080`, `X-Request-Id`, zero custom code) + `rivendell-forge-web` (React 19 + TS + Vite + Tailwind v4 + TanStack Query + `openapi-typescript`/`openapi-fetch`, containerized Node 22) | [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md) |
+| **Config & Secrets** | Per-service `config/default.yaml` + `CONFIG_FILE` overlay → env vars → `*_FILE` secrets rendered by **OpenBao** + one-shot `bao agent` (`exit_after_auth`) into isolated per-service `tmpfs` volumes (Slice 5) | [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md) |
 
 ---
 

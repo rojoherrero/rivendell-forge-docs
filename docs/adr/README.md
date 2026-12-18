@@ -14,6 +14,9 @@ This directory records key architectural decisions made for the Forge of Rivende
 | [0006](0006-go-service-stack-and-testing.md) | Go Service Baseline Stack and Testing Strategy | Accepted |
 | [0007](0007-rust-service-stack-and-testing.md) | Rust Service Baseline Stack and Testing Strategy | Accepted |
 | [0008](0008-internal-grpc-boundary.md) | Internal Synchronous gRPC Protocol Boundary | Accepted |
+| [0009](0009-web-ui-and-gateway-baseline.md) | Web UI and Single-Origin Gateway Baseline | Accepted |
+| [0010](0010-swift-service-stack-and-testing.md) | Swift Service Baseline Stack and Testing Strategy | Accepted |
+| [0011](0011-config-and-secrets-vault.md) | Externalized YAML Configuration and OpenBao Secrets Vault | Accepted |
 
 ## Status Lifecycle
 
