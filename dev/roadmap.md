@@ -31,7 +31,7 @@ flowchart LR
 | **Database & Infra** | Shared Compose in `infra/`; single Postgres with 1 schema + 1 DB role per service | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **AuthN / AuthZ** | Ed25519 Access JWT + JWKS + DB-backed revocable Refresh Tokens + RBAC (`steward`, `master_smith`, `smith`, `patron`) | [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md) |
 | **Reliability** | JetStream durable acks + `processed_events` idempotency + Transactional Outbox (`outbox_events` + `FOR UPDATE SKIP LOCKED` relay) + `FORGE_DLQ` dead-letter stream (`max_deliver` + poison-pill routing) | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
-| **Observability** | Structured JSON logs tee'd to daily-rolling local JSONL files (`LOG_DIR` → `infra/logs/<service>-YYYY-MM-DD.log`), `/healthz` & `/readyz`, and end-to-end `X-Request-Id` / `correlation_id` propagation; Gateway in Slice 3; **OpenTelemetry** distributed tracing & opt-in `--profile observability` stack scheduled for **Slice 5** ([dev/slice-5-opentelemetry-plan.md](slice-5-opentelemetry-plan.md)) | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
+| **Observability** | Structured JSON logs tee'd to daily-rolling local JSONL files (`LOG_DIR` → `infra/logs/<service>-YYYY-MM-DD.log`), `/healthz` & `/readyz`, and end-to-end `X-Request-Id` / `correlation_id` propagation; Gateway in Slice 3; **OpenTelemetry** distributed tracing & opt-in `--profile observability` stack scheduled for **Slice 6** ([dev/slice-6-opentelemetry-plan.md](slice-6-opentelemetry-plan.md)) | [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md) |
 | **AI workflow** | Spec-driven (`AGENTS.md`, Slice Specs, contracts, ADRs, short post-slice retros) | [AGENTS.md](../AGENTS.md) |
 | **Service internals** | Pragmatic Hexagonal (Ports & Adapters) + `UnitOfWork` port (Go closure / Rust `TxScope`) | [ADR 0005](../docs/adr/0005-service-internal-architecture.md) |
 | **Go stack & tests** | Stdlib `net/http` + `log/slog`, `pgx/v5` + `sqlc`, embedded `goose`, unit fakes + Compose integration tests (Testcontainers later) | [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) |
@@ -84,31 +84,36 @@ All 4 apps refactored under SOLID/SRP/DIP (≤ 350 LOC ceiling), uniform `make c
 - [x] **Slice 4.4 — `rivendell-forge-smiths` (Rust):** Add `cargo-llvm-cov` (`make coverage`), flatten `consumer.rs`, split `outbox.rs`, rename `uow.rs` → `unit_of_work.rs` + `mapping.rs`, add `SmithUseCases`/`IdentityEventHandler` DIP traits & JWKS refresh-on-`InvalidSignature`, and expand Rust unit tests (20 → 42 tests; 80.44% whole-repo pure prod lines / 97–100% domain+app+HTTP+JWKS; max file 544 → 321 LOC)
 - [x] **Slice 4.5 — Ephemeral Integration Test Stack & E2E Smoke:** Add RAM-backed `tmpfs` `infra/compose.test.yml` (`postgres-test` `:5433` + `nats-test` `:4223`/`:8223`) + shared `infra/run-with-test-infra.sh`, wire `make test-integration` across `identity`, `smiths`, and `materials`, verify all 3 suites pass in isolation, and verify full-stack `podman-compose up -d --build` E2E on `http://localhost:8080`
 
-### Slice 5 — OpenTelemetry & Distributed Observability *(Planned)*
-Tracked in [dev/slice-5-opentelemetry-plan.md](slice-5-opentelemetry-plan.md):
+### Slice 5 — Externalized YAML Configuration & OpenBao Secrets Vault *(Planned)*
+Tracked in [dev/slice-5-config-and-vault-plan.md](slice-5-config-and-vault-plan.md):
+- [ ] Add **OpenBao** (persistent server + idempotent `openbao-init` + one-shot OpenBao Agent `exit_after_auth = true`) rendering per-service secrets into isolated RAM-backed `tmpfs` volumes (`/run/secrets/*`, `0400`, `UID 65532`), including persistent Ed25519 `jwt_signing_private_key`, DB passwords, and `bootstrap_steward_password`
+- [ ] Introduce typed per-service **`config/default.yaml`** + `CONFIG_FILE` Compose overlays (`infra/config/<service>.yaml`) → env vars → standard `*_FILE` secrets across `identity` (Go), `smiths` (Rust), `materials` (Swift 6), and Postgres, removing all hardcoded secret fallbacks (fail-fast if missing) while keeping unit & `compose.test.yml` integration suites 100% Vault-free
+
+### Slice 6 — OpenTelemetry & Distributed Observability *(Planned)*
+Tracked in [dev/slice-6-opentelemetry-plan.md](slice-6-opentelemetry-plan.md):
 - [ ] Add opt-in `--profile observability` local OTLP collector/UI stack in `infra/compose.yml` (zero overhead when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset)
 - [ ] Instrument **Caddy gateway**, **`identity` (Go)**, **`smiths` (Rust)**, and **`materials` (Swift 6)** with end-to-end W3C `traceparent` propagation across HTTP, internal gRPC (`:9093`), Transactional Outbox, and NATS JetStream, plus `trace_id`/`span_id` correlation in structured JSONL logs
 
-### Slice 6 — Commissions Service (`commissions`)
-- [ ] Add **Commissions** domain service (Go, Rust, or Swift) calling `materials` synchronously over internal gRPC (`:9093`) for atomic material reservations, coordinating smith assignments via NATS JetStream, instrumented with OpenTelemetry from day one, and surfacing staff Commissions views in `rivendell-forge-web`
+### Slice 7 — Commissions Service (`commissions`)
+- [ ] Add **Commissions** domain service (Go, Rust, or Swift) calling `materials` synchronously over internal gRPC (`:9093`) for atomic material reservations, coordinating smith assignments via NATS JetStream, configured via YAML + OpenBao & instrumented with OpenTelemetry from day one, and surfacing staff Commissions views in `rivendell-forge-web`
 
-### Slice 7 — Patron Self-Registration & Customer Portal (`rivendell-forge-portal`)
+### Slice 8 — Patron Self-Registration & Customer Portal (`rivendell-forge-portal`)
 - [ ] Add public **`POST /v1/auth/register`** endpoint to `rivendell-forge-identity` (strictly assigning the `patron` role only, Argon2id password hashing, issuing Access + Refresh tokens, emitting `IdentityCreated`) and update `openapi/identity-v1.yaml` + `specs/001-identity-service.md`
 - [ ] Create dedicated customer-facing polyrepo **`rivendell-forge-portal`** (decoupled from internal Staff Console `rivendell-forge-web`), routed through the `:8080` edge gateway, enabling patrons to self-register, sign in, submit commissions, and track order progress
 
-### Slice 8 — Treasury / Billing Service (`treasury`)
+### Slice 9 — Treasury / Billing Service (`treasury`)
 - [ ] Add **Treasury / Billing** domain service (Go, Rust, or Swift) to collect money for commissions: pricing/invoices, deposits & final payments, refunds/voids, payment ledger, NATS integration with `commissions` (e.g. `CommissionQuoted` → `PaymentCollected` / `DepositPaid`), billing views in `rivendell-forge-web`, and patron invoice payment in `rivendell-forge-portal`
 
-### Slice 9 — Procurement / Suppliers Service (`procurement`)
+### Slice 10 — Procurement / Suppliers Service (`procurement`)
 - [ ] Add **Procurement** domain service (Go, Rust, or Swift) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders in `rivendell-forge-web`
 
-### Slice 10 — Refactoring Round 2: Edge Gateway Evolution & Microfrontends *(Planned)*
-Tracked in [dev/slice-10-microfrontends-plan.md](slice-10-microfrontends-plan.md):
-- [ ] **Edge Gateway Upgrade & First-Layer JWT AuthN (`Envoy` vs. `xcaddy` vs. `Traefik` vs. Custom Go — TBD at 10.0):** Upgrade the single-origin `:8080` gateway with first-layer JWT authentication (whitelisting public `/v1/auth/register` alongside login/refresh/logout), rate limiting, caching headers for `/mf/*`, and observability/dashboard features (detailed in [dev/slice-10-microfrontends-plan.md](slice-10-microfrontends-plan.md))
+### Slice 11 — Refactoring Round 2: Edge Gateway Evolution & Microfrontends *(Planned)*
+Tracked in [dev/slice-11-microfrontends-plan.md](slice-11-microfrontends-plan.md):
+- [ ] **Edge Gateway Upgrade & First-Layer JWT AuthN (`Envoy` vs. `xcaddy` vs. `Traefik` vs. Custom Go — TBD at 11.0):** Upgrade the single-origin `:8080` gateway with first-layer JWT authentication (whitelisting public `/v1/auth/register` alongside login/refresh/logout), rate limiting, caching headers for `/mf/*`, and observability/dashboard features (detailed in [dev/slice-11-microfrontends-plan.md](slice-11-microfrontends-plan.md))
 - [ ] **Microfrontends (`@module-federation/vite`):** Evolve `rivendell-forge-web` (Staff Console) from a modular SPA into a thin App Shell (Host) + independently deployable domain Remotes (preference: independent polyrepos `rivendell-forge-mf-*`) behind `/mf/<remote>/*` alongside `rivendell-forge-portal`, with shared single-flight auth, React Query cache, Twilight Forge tokens, `<RemoteErrorBoundary>` isolation, and standalone per-remote `make coverage`
-- [ ] *(Optional Slice 10 candidate)* Second backend refactoring & coverage sweep across Slices 6–9 services (`commissions`, `treasury`, `procurement`)
+- [ ] *(Optional Slice 11 candidate)* Second backend refactoring & coverage sweep across Slices 7–10 services (`commissions`, `treasury`, `procurement`)
 
-### Slice 11 — AI Inside the Forge (`lorekeeper`)
+### Slice 12 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ---

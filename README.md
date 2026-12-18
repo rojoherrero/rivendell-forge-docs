@@ -34,7 +34,7 @@ Each service lives in its own sibling repository under `rivendell-project/` and 
 2. **[`rivendell-forge-smiths`](https://github.com/rojoherrero/rivendell-forge-smiths)** *(Slice 2 — Rust)*: Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation.
 3. **[`rivendell-forge-web`](https://github.com/rojoherrero/rivendell-forge-web)** *(Slice 3 — React/TypeScript)*: Single-origin Dark Elven Twilight Forge UI behind the Caddy gateway (`:8080`).
 4. **[`rivendell-forge-materials`](https://github.com/rojoherrero/rivendell-forge-materials)** *(Slice 3 — Swift 6)*: Raw-material ledger and atomic stock reservations (REST `:8083` + internal gRPC `:9093`).
-5. *Planned (see [dev/roadmap.md](dev/roadmap.md))*: OpenTelemetry (Slice 5), `commissions` (Slice 6), Patron Portal `rivendell-forge-portal` (Slice 7), `treasury` (Slice 8), `procurement` (Slice 9), Edge Gateway & Microfrontends (Slice 10), `lorekeeper` AI (Slice 11).
+5. *Planned (see [dev/roadmap.md](dev/roadmap.md))*: Externalized Config & OpenBao Vault (Slice 5), OpenTelemetry (Slice 6), `commissions` (Slice 7), Patron Portal `rivendell-forge-portal` (Slice 8), `treasury` (Slice 9), `procurement` (Slice 10), Edge Gateway & Microfrontends (Slice 11), `lorekeeper` AI (Slice 12).
 
 ## Running Locally & Default Login
 
