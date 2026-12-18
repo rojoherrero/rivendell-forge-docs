@@ -1,6 +1,6 @@
 # Slice 4 — Refactoring, Code Quality & Unit Test Coverage
 
-> **Status:** In Progress (4.1–4.3 Complete; 4.4–4.5 Remaining — incorporates 2026-12-14 plan review & toolchain guardrails)  
+> **Status:** In Progress (4.1–4.4 Complete; 4.5 Remaining — incorporates 2026-12-14 plan review & toolchain guardrails)  
 > **Goal:** Pause new service creation to split oversized files/classes/components, flatten deeply nested control-flow and JSX blocks, and raise unit test coverage across all 4 existing applications (`web`, `materials`, `identity`, `smiths`), keeping external contracts (OpenAPI, Protobuf, Postgres schemas) and all unit/integration/container checks 100% green.
 
 ## 1. Locked Targets & Guiding Principles
@@ -105,10 +105,10 @@ Follow the 3-step rhythm per repo: **(1) `make coverage` + baseline → (2) char
   - Add `make coverage` (`go test -race -coverpkg=./internal/...,./cmd/... -coverprofile` + filtered `coverage/index.html` & `coverage/coverage.out`) & `make vet`, ignore `coverage/`, capture baseline (30.0%).
   - Enable `sqlc` `emit_interface: true` (`sqlcgen.Querier`), introduce HTTP/NATS DIP interfaces, split `handler.go`, `repositories.go`, `outbox_relay.go`, `identity_service.go`, `nats/publisher.go`, and `cmd/identity/main.go` (all non-test source files ≤ 350 LOC; max 252 LOC) and split `service_test.go`.
   - Expand `http`, `crypto`, `nats`, `postgres`, `app`, `domain`, and `cmd/identity` unit tests to **80.04%** whole-repo (**87.61%** `internal/`); update repo `AGENTS.md`, `README.md`, and `dev/work-log.md`; verify `make vet`, `make test`, `make coverage`, `//go:build integration` build, and `make build-image`.
-- [ ] **Slice 4.4 — `rivendell-forge-smiths` (Rust):**
-  - Add `make coverage` (`cargo-llvm-cov` → `coverage/index.html` + `coverage/lcov.info`), ignore `coverage/`, capture baseline.
-  - Add HTTP/consumer characterization tests, then flatten `consumer.rs`, split `outbox.rs`, tidy `identity_sync.rs` & `smith_service.rs`, and implement required rate-limited JWKS refresh-on-signature-mismatch (all non-test source files ≤ 350 LOC).
-  - Expand HTTP, consumer, JWKS, domain, and logging unit tests to ≥ 80% on `domain/`/`app/`/non-DB adapters; update repo `AGENTS.md`; verify `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `make coverage`, and `cargo test -- --ignored --test-threads=1`.
+- [x] **Slice 4.4 — `rivendell-forge-smiths` (Rust):**
+  - Add `make coverage` (`cargo-llvm-cov` → `coverage/index.html` + `coverage/lcov.info`), ignore `coverage/`, capture baseline (20 tests, 58.37% lines incl. inline tests).
+  - Add rate-limited JWKS refresh-on-`InvalidSignature` (parity with `materials`), rename `uow.rs` → `unit_of_work.rs` + `mapping.rs`, introduce `SmithUseCases` & `IdentityEventHandler` DIP traits, and split `outbox/`, `consumer/`, `http/dto.rs`, `jwks/`, `identity_sync/`, and `smith_service/` (all non-test source files ≤ 350 LOC; max 321 LOC).
+  - Expand unit tests across all modules (20 → 42 tests) to **80.44%** whole-repo pure production lines (**100%** `domain/*`, `config.rs`, `http/*`, `nats/codec.rs`, `postgres/mapping.rs`; **97.79%** `jwks`, **99.14%** `identity_sync`, **97.24%** `smith_service`); update repo `AGENTS.md`, `README.md`, `dev/work-log.md`, and `specs/002-smiths-service.md`; verify `make fmt`, `make lint`, `make test`, `make coverage`, `cargo test --test integration_test --no-run`, and `make build-image`.
 - [ ] **Slice 4.5 — Ephemeral Independent Integration Test Stack (Section 4 above):**
   - Add `infra/compose.test.yml` (project `rivendell-forge-test`) with RAM-backed `tmpfs` `postgres:17-alpine` (`127.0.0.1:5433`, reusing `./postgres/init/01-init-schemas.sh`) and `nats:2-scratch` (`127.0.0.1:4223`, `-js -sd /tmp/nats`) so integration tests never depend on or truncate the main dev Compose stack.
   - Wire `make test-integration` across `rivendell-forge-materials` (Swift), `rivendell-forge-identity` (Go), and `rivendell-forge-smiths` (Rust) to spin up `compose.test.yml`, run integration tests against `:5433`/`:4223`, and tear down via `trap ... EXIT`; verify all 3 integration suites pass cleanly in isolation.

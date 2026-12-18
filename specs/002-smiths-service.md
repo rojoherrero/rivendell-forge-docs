@@ -55,6 +55,7 @@ All tables live exclusively inside the `smiths` schema owned by `smiths_user` (s
 - Fetch Ed25519 (`OKP` / `Ed25519` / `EdDSA`) public keys from `IDENTITY_JWKS_URL` (default `http://localhost:8081/.well-known/jwks.json`; in Compose `http://identity:8081/.well-known/jwks.json`) using `reqwest` (`rustls-tls`).
 - Cache keys in memory keyed by `kid` with a configurable TTL (default **5 minutes**).
 - If an incoming JWT references an unknown `kid`, trigger a single rate-limited on-demand JWKS refresh (e.g., max once per 10 seconds) to handle key rotation seamlessly.
+- If Ed25519 signature verification fails (`InvalidSignature`, e.g., after `identity` restarts with a new ephemeral signing key under the same `kid`), attempt a single rate-limited on-demand JWKS refresh (respecting `JWKS_MIN_REFRESH_SECS`) and re-verify once; if refresh fails or is throttled, return `401 Unauthorized` (matching `materials`, avoiding `503` amplification). *(Added in Slice 4.4.)*
 - Validate on every protected request:
   - Header `alg == "EdDSA"` and matching `kid`
   - Valid Ed25519 signature
