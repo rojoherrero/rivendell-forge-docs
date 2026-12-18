@@ -1,0 +1,22 @@
+# Compose environment overlay for rivendell-forge-identity
+# Layered on top of the service's baked-in /etc/forge/default.yaml (ADR 0011).
+
+server:
+  port: 8081
+
+database:
+  host: postgres
+  port: 5432
+  name: rivendell_forge
+  user: identity_user
+  ssl_mode: disable
+
+nats:
+  url: nats://nats:4222
+
+logging:
+  dir: /var/log/forge
+
+bootstrap:
+  steward_email: elrond@rivendell.elf
+  steward_name: Elrond

@@ -1,6 +1,6 @@
 # Local Infrastructure (`infra/`)
 
-Shared Podman Compose setup for running **PostgreSQL** (`postgres:17-alpine`), **NATS JetStream** (`nats:2-scratch`), the microservices (`identity`, `smiths`, `materials`), **Forge Web UI** (`web`), and the single-origin **Caddy Gateway** (`http://localhost:8080`).
+Shared Podman Compose setup for running **OpenBao** (`quay.io/openbao/openbao:2`), **PostgreSQL** (`postgres:17-alpine`), **NATS JetStream** (`nats:2-scratch`), the microservices (`identity`, `smiths`, `materials`), **Forge Web UI** (`web`), and the single-origin **Caddy Gateway** (`http://localhost:8080`).
 
 ## Quickstart
 
@@ -12,16 +12,17 @@ cp .env.example .env   # optional — compose.yml has local defaults
 ```
 
 Convenience scripts in `infra/`:
-- `./up.sh` — cleanly rebuilds all images (`--network=host`) and starts/restarts the stack without `crun exec.fifo` errors (`--no-cache` for a clean cold recompile, `--no-build` to skip rebuilding, `--reset` to wipe dev Postgres/NATS volumes first, `--logs` to follow logs).
-- `./down.sh` — stop and remove stack containers & network (`--reset` to also wipe dev Postgres/NATS volumes).
+- `./up.sh` — cleanly rebuilds all images (`--network=host`) and starts/restarts the stack without `crun exec.fifo` errors (`--no-cache` for a clean cold recompile, `--no-build` to skip rebuilding, `--reset` to wipe dev OpenBao/Postgres/NATS volumes first, `--logs` to follow logs).
+- `./down.sh` — stop and remove stack containers & network (`--reset` to also wipe dev OpenBao/Postgres/NATS volumes).
+- `./bao-token.sh` — prints the local dev OpenBao root token from `rivendell-forge_openbao_data` on demand (never logged during `./up.sh`).
 
 ### Default App Login (Seeded Steward)
 
-| Field | Default Value | Env Override |
+| Field | Default Value | Where Configured |
 | --- | --- | --- |
-| **URL** | `http://localhost:8080` | — |
-| **Email / Username** | `elrond@rivendell.elf` | `BOOTSTRAP_STEWARD_EMAIL` |
-| **Password** | `mithril-steward-secret` | `BOOTSTRAP_STEWARD_PASSWORD` |
+| **URL** | `http://localhost:8080` | Caddy Gateway |
+| **Email / Username** | `elrond@rivendell.elf` | `infra/config/identity.yaml` (`bootstrap.steward_email`) |
+| **Password** | `mithril-steward-secret` | Seeded into OpenBao (`secret/forge/identity`); override via `BOOTSTRAP_STEWARD_PASSWORD` before first boot / `--reset` |
 | **Role** | `steward` | — |
 
 Verify health through the Gateway:
@@ -32,6 +33,9 @@ curl -s http://localhost:8080/health/identity
 curl -s http://localhost:8080/health/smiths
 curl -s http://localhost:8080/health/materials
 
+# OpenBao status (unsealed & initialized)
+curl -s http://127.0.0.1:8200/v1/sys/health | jq .
+
 # Postgres
 podman-compose exec postgres pg_isready -U forge_admin -d rivendell_forge
 
@@ -40,30 +44,68 @@ curl -s http://localhost:8222/healthz
 curl -s http://localhost:8222/jsz
 ```
 
-Reset data volumes (re-runs Postgres init scripts; `podman-compose down -v` may keep named volumes):
+Reset data volumes (re-runs OpenBao bootstrap + Postgres init scripts with fresh random secrets):
 
 ```bash
-podman-compose down
-podman volume rm rivendell-forge_postgres_data rivendell-forge_nats_data
-podman-compose up -d
+cd infra && ./up.sh --reset
 ```
 
-## Local Service Connection Strings
+## Secrets Vault (OpenBao) & Per-Service Configuration
 
-- **Identity (Go, `identity` schema):**
-  `postgres://identity_user:identity_dev_pass@localhost:5432/rivendell_forge?sslmode=disable`
-- **Smiths (Rust, `smiths` schema):**
-  `postgres://smiths_user:smiths_dev_pass@localhost:5432/rivendell_forge?sslmode=disable`
-- **Materials (Swift, `materials` schema — REST `:8083`, internal gRPC `:9093`):**
-  `postgres://materials_user:materials_dev_pass@localhost:5432/rivendell_forge?sslmode=disable`
-- **NATS JetStream:**
-  `nats://localhost:4222`
+See [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md) for the full design.
+
+### OpenBao Web UI & CLI
+
+- **Web UI:** `http://localhost:8200` *(bound to `127.0.0.1` only)*
+- **Retrieve local dev root token on demand:**
+  ```bash
+  cd infra
+  ./bao-token.sh
+  ```
+- **Inspect secrets via CLI:**
+  ```bash
+  podman exec -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_TOKEN="$(./bao-token.sh)" \
+    rivendell-forge_openbao_1 bao kv get secret/forge/identity
+  ```
+
+### Secret Layout & Per-Service Isolation
+
+On startup, the one-shot `openbao-init` container auto-initializes and unseals OpenBao (persisted in `openbao_data`), seeds missing secrets idempotently, and runs one-shot `bao agent` (`exit_after_auth = true`) per service using least-privilege AppRoles. Each service mounts **only its own** RAM-backed `tmpfs` volume read-only at `/run/secrets`:
+
+| Service | OpenBao KV v2 Path | AppRole Policy | Rendered `/run/secrets/*` (`0400`) |
+| --- | --- | --- | --- |
+| `postgres` | `secret/forge/postgres` | `postgres-policy` | `postgres_password`, `identity_db_password`, `smiths_db_password`, `materials_db_password` |
+| `identity` | `secret/forge/identity` | `identity-policy` | `db_password`, `jwt_signing_private_key`, `bootstrap_steward_password` |
+| `smiths` | `secret/forge/smiths` | `smiths-policy` | `db_password` |
+| `materials` | `secret/forge/materials` | `materials-policy` | `db_password` |
+
+> **Why `openbao` mounts `/run/secrets-hold/*:ro`:** In Linux/Podman, a named `tmpfs` volume is unmounted (and wiped) if its active mount count reaches `0`. Holding a read-only reference on the long-lived `openbao` container keeps all four `tmpfs` volumes mounted after one-shot `openbao-init` exits and across individual service restarts (e.g., `podman-compose restart identity`).
+
+### Non-Secret YAML Overlays (`infra/config/`)
+
+Each service ships its own `config/default.yaml` (baked into `/etc/forge/default.yaml`). Compose mounts a thin environment overlay read-only at `/etc/forge/config.yaml` (`CONFIG_FILE`):
+
+- `infra/config/identity.yaml`
+- `infra/config/smiths.yaml`
+- `infra/config/materials.yaml`
+
+Secrets are never placed in YAML files; they are injected exclusively via `*_FILE` environment variables pointing to `/run/secrets/*`.
+
+### Running a Service Locally Against Compose Postgres
+
+Because Postgres passwords are randomly generated by OpenBao, fetch a service's current local DB password on demand if you run a binary outside Compose:
+
+```bash
+cd infra
+export DATABASE_PASSWORD="$(podman exec -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_TOKEN="$(./bao-token.sh)" \
+  rivendell-forge_openbao_1 bao kv get -field=db_password secret/forge/identity)"
+```
 
 ## Ephemeral Integration Test Stack (`compose.test.yml`)
 
-Each backend microservice (`identity`, `smiths`, `materials`) runs `make test-integration` against an isolated, **RAM-backed (`tmpfs`), volume-free** Compose stack (`rivendell-forge-test`) on non-conflicting localhost ports so integration tests never depend on or wipe the main development database:
+Each backend microservice (`identity`, `smiths`, `materials`) runs `make test-integration` against an isolated, **RAM-backed (`tmpfs`), volume-free, OpenBao-free** Compose stack (`rivendell-forge-test`) on non-conflicting localhost ports so integration tests never depend on or wipe the main development database:
 
-- **`postgres-test`** (`postgres:17-alpine`) on **`127.0.0.1:5433`** (reuses `./postgres/init/01-init-schemas.sh`)
+- **`postgres-test`** (`postgres:17-alpine`) on **`127.0.0.1:5433`** (reuses `./postgres/init/01-init-schemas.sh` via `*_DB_PASSWORD` env vars)
 - **`nats-test`** (`nats:2-scratch`, JetStream enabled) on **`127.0.0.1:4223`** (client) & **`127.0.0.1:8223`** (HTTP `/healthz`)
 
 The shared wrapper `infra/run-with-test-infra.sh` handles startup, TCP readiness checks, and `trap ... EXIT` teardown automatically. Optional debug flags:
@@ -75,14 +117,16 @@ SKIP_TEST_INFRA=1 make test-integration   # reuse already-running test stack (or
 
 ## Local Log Files (`infra/logs/`)
 
-Application services (`identity`, `smiths`, `materials`) support an optional `LOG_DIR` env var (`/var/log/forge` in `compose.yml`, bind-mounted from `infra/logs/` with `:z` + `keep-id:uid=65532,gid=65532` for rootless Podman `nonroot` compatibility). They tee pure structured JSON lines to both `stdout` (so `podman-compose logs` still works) and daily UTC-rolled files:
+Application services (`identity`, `smiths`, `materials`) configure `logging.dir: /var/log/forge` in `infra/config/<service>.yaml` (bind-mounted from `infra/logs/` with `:z` + `keep-id:uid=65532,gid=65532` for rootless Podman `nonroot` compatibility). They tee pure structured JSON lines to both `stdout` (so `podman-compose logs` still works) and daily UTC-rolled files:
 
 - `infra/logs/identity-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/smiths-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/materials-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 
-Infrastructure containers (`postgres`, `nats`, `web`, `gateway`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
+Infrastructure containers (`openbao`, `openbao-init`, `postgres`, `nats`, `web`, `gateway`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
 
+- `infra/logs/openbao.log`
+- `infra/logs/openbao-init.log`
 - `infra/logs/postgres.log`
 - `infra/logs/nats.log`
 - `infra/logs/web.log`
@@ -96,8 +140,8 @@ tail -f infra/logs/identity-$(date -u +%F).log | jq .
 tail -f infra/logs/smiths-$(date -u +%F).log | jq .
 tail -f infra/logs/materials-$(date -u +%F).log | jq .
 
-# Rebuild and recreate services to enable LOG_DIR daily rolling
-cd infra && podman-compose up -d --build --force-recreate
+# Rebuild and recreate services
+cd infra && ./up.sh
 ```
 
-> **Note:** `compose.yml` and `compose.test.yml` use `:ro,z` (shared read-only) on the Postgres init bind mount and `:z` (shared) on `infra/logs` so both stacks coexist safely under rootless Podman + SELinux on Linux.
+> **Note:** `compose.yml` and `compose.test.yml` use `:ro,z` (shared read-only) on bind mounts and `:z` (shared) on `infra/logs` so both stacks coexist safely under rootless Podman + SELinux on Linux.

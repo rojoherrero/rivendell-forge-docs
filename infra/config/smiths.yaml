@@ -1,0 +1,21 @@
+# Compose environment overlay for rivendell-forge-smiths
+# Layered on top of the service's baked-in /etc/forge/default.yaml (ADR 0011).
+
+server:
+  port: 8082
+
+database:
+  host: postgres
+  port: 5432
+  name: rivendell_forge
+  user: smiths_user
+  ssl_mode: disable
+
+nats:
+  url: nats://nats:4222
+
+auth:
+  jwks_url: http://identity:8081/.well-known/jwks.json
+
+logging:
+  dir: /var/log/forge

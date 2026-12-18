@@ -7,7 +7,7 @@ set -euo pipefail
 #   ./up.sh              Rebuild images (--network=host) and start stack in background
 #   ./up.sh --no-cache   Force a clean cold rebuild (no layer cache) and start stack
 #   ./up.sh --no-build   Skip image rebuild and start existing images
-#   ./up.sh --reset      Wipe dev Postgres & NATS volumes before starting fresh
+#   ./up.sh --reset      Wipe dev OpenBao, Postgres & NATS volumes before starting fresh
 #   ./up.sh --logs       Tail Compose logs after starting
 #   ./up.sh -h|--help    Show this help message
 
@@ -60,8 +60,15 @@ done
 podman-compose -f "${COMPOSE_FILE}" down >/dev/null 2>&1 || true
 
 if [[ "${RESET}" == "1" ]]; then
-  echo "[forge] Removing dev Postgres & NATS volumes..."
-  podman volume rm -f rivendell-forge_postgres_data rivendell-forge_nats_data >/dev/null 2>&1 || true
+  echo "[forge] Removing dev OpenBao, Postgres, NATS & tmpfs secret volumes..."
+  podman volume rm -f \
+    rivendell-forge_openbao_data \
+    rivendell-forge_postgres_data \
+    rivendell-forge_nats_data \
+    rivendell-forge_secrets_postgres \
+    rivendell-forge_secrets_identity \
+    rivendell-forge_secrets_smiths \
+    rivendell-forge_secrets_materials >/dev/null 2>&1 || true
 fi
 
 if [[ "${BUILD}" == "1" ]]; then
@@ -78,7 +85,7 @@ else
   podman-compose -f "${COMPOSE_FILE}" up -d "${EXTRA_ARGS[@]}"
 fi
 
-echo "[forge] Stack is up at http://localhost:8080"
+echo "[forge] Stack is up at http://localhost:8080 (OpenBao UI: http://localhost:8200; token via ./bao-token.sh)"
 
 if [[ "${LOGS}" == "1" ]]; then
   exec podman-compose -f "${COMPOSE_FILE}" logs -f

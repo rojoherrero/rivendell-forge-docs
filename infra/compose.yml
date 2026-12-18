@@ -1,24 +1,91 @@
 name: rivendell-forge
 
 services:
+  # ---------------------------------------------------------------------------
+  # Secrets Vault — OpenBao server + one-shot init/agent renderer (ADR 0011)
+  # ---------------------------------------------------------------------------
+  openbao:
+    image: quay.io/openbao/openbao:2
+    restart: unless-stopped
+    command: ["server"]
+    environment:
+      SKIP_CHOWN: "1"
+    ports:
+      - "127.0.0.1:8200:8200" # OpenBao API & Web UI (local loopback only)
+    volumes:
+      - openbao_data:/openbao/file
+      - ./openbao/config.hcl:/openbao/config/config.hcl:ro,z
+      # Hold read-only references to per-service RAM-backed tmpfs volumes so
+      # Podman never unmounts them when one-shot openbao-init exits or when an
+      # individual microservice restarts.
+      - secrets_postgres:/run/secrets-hold/postgres:ro
+      - secrets_identity:/run/secrets-hold/identity:ro
+      - secrets_smiths:/run/secrets-hold/smiths:ro
+      - secrets_materials:/run/secrets-hold/materials:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:8200/v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200'"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    networks:
+      - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/openbao.log
+        max-size: 10mb
+
+  openbao-init:
+    image: quay.io/openbao/openbao:2
+    restart: "no"
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/openbao-init/init.sh"]
+    environment:
+      BAO_ADDR: http://openbao:8200
+      BOOTSTRAP_STEWARD_PASSWORD: ${BOOTSTRAP_STEWARD_PASSWORD:-mithril-steward-secret}
+    volumes:
+      - openbao_data:/openbao/file
+      - ./openbao:/openbao-init:ro,z
+      - secrets_postgres:/secrets/postgres
+      - secrets_identity:/secrets/identity
+      - secrets_smiths:/secrets/smiths
+      - secrets_materials:/secrets/materials
+    depends_on:
+      openbao:
+        condition: service_healthy
+    networks:
+      - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/openbao-init.log
+        max-size: 10mb
+
+  # ---------------------------------------------------------------------------
+  # Core Data & Messaging Infrastructure
+  # ---------------------------------------------------------------------------
   postgres:
     image: docker.io/library/postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-rivendell_forge}
       POSTGRES_USER: ${POSTGRES_USER:-forge_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forge_admin_dev}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       IDENTITY_DB_USER: ${IDENTITY_DB_USER:-identity_user}
-      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity_dev_pass}
+      IDENTITY_DB_PASSWORD_FILE: /run/secrets/identity_db_password
       SMITHS_DB_USER: ${SMITHS_DB_USER:-smiths_user}
-      SMITHS_DB_PASSWORD: ${SMITHS_DB_PASSWORD:-smiths_dev_pass}
+      SMITHS_DB_PASSWORD_FILE: /run/secrets/smiths_db_password
       MATERIALS_DB_USER: ${MATERIALS_DB_USER:-materials_user}
-      MATERIALS_DB_PASSWORD: ${MATERIALS_DB_PASSWORD:-materials_dev_pass}
+      MATERIALS_DB_PASSWORD_FILE: /run/secrets/materials_db_password
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro,z
+      - secrets_postgres:/run/secrets:ro
+    depends_on:
+      openbao-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-forge_admin} -d ${POSTGRES_DB:-rivendell_forge}"]
       interval: 5s
@@ -60,18 +127,19 @@ services:
     restart: unless-stopped
     userns_mode: keep-id:uid=65532,gid=65532
     environment:
-      PORT: "8081"
-      DATABASE_URL: postgres://${IDENTITY_DB_USER:-identity_user}:${IDENTITY_DB_PASSWORD:-identity_dev_pass}@postgres:5432/${POSTGRES_DB:-rivendell_forge}?sslmode=disable
-      NATS_URL: nats://nats:4222
-      LOG_DIR: /var/log/forge
-      BOOTSTRAP_STEWARD_EMAIL: ${BOOTSTRAP_STEWARD_EMAIL:-elrond@rivendell.elf}
-      BOOTSTRAP_STEWARD_NAME: ${BOOTSTRAP_STEWARD_NAME:-Elrond}
-      BOOTSTRAP_STEWARD_PASSWORD: ${BOOTSTRAP_STEWARD_PASSWORD:-mithril-steward-secret}
+      CONFIG_FILE: /etc/forge/config.yaml
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      JWT_SIGNING_PRIVATE_KEY_FILE: /run/secrets/jwt_signing_private_key
+      BOOTSTRAP_STEWARD_PASSWORD_FILE: /run/secrets/bootstrap_steward_password
     ports:
       - "8081:8081"
     volumes:
+      - ./config/identity.yaml:/etc/forge/config.yaml:ro,z
+      - secrets_identity:/run/secrets:ro
       - ./logs:/var/log/forge:z
     depends_on:
+      openbao-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       nats:
@@ -92,16 +160,17 @@ services:
     restart: unless-stopped
     userns_mode: keep-id:uid=65532,gid=65532
     environment:
-      PORT: "8082"
-      DATABASE_URL: postgres://${SMITHS_DB_USER:-smiths_user}:${SMITHS_DB_PASSWORD:-smiths_dev_pass}@postgres:5432/${POSTGRES_DB:-rivendell_forge}?sslmode=disable
-      NATS_URL: nats://nats:4222
-      IDENTITY_JWKS_URL: http://identity:8081/.well-known/jwks.json
-      LOG_DIR: /var/log/forge
+      CONFIG_FILE: /etc/forge/config.yaml
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
     ports:
       - "8082:8082"
     volumes:
+      - ./config/smiths.yaml:/etc/forge/config.yaml:ro,z
+      - secrets_smiths:/run/secrets:ro
       - ./logs:/var/log/forge:z
     depends_on:
+      openbao-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       nats:
@@ -124,19 +193,18 @@ services:
     restart: unless-stopped
     userns_mode: keep-id:uid=65532,gid=65532
     environment:
-      PORT: "8083"
-      GRPC_PORT: "9093"
-      DATABASE_URL: postgres://${MATERIALS_DB_USER:-materials_user}:${MATERIALS_DB_PASSWORD:-materials_dev_pass}@postgres:5432/${POSTGRES_DB:-rivendell_forge}?sslmode=disable
-      NATS_URL: nats://nats:4222
-      IDENTITY_JWKS_URL: http://identity:8081/.well-known/jwks.json
-      SEED_DEFAULT_MATERIALS: "true"
-      LOG_DIR: /var/log/forge
+      CONFIG_FILE: /etc/forge/config.yaml
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
     ports:
       - "8083:8083"
       - "9093:9093"
     volumes:
+      - ./config/materials.yaml:/etc/forge/config.yaml:ro,z
+      - secrets_materials:/run/secrets:ro
       - ./logs:/var/log/forge:z
     depends_on:
+      openbao-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       nats:
@@ -190,8 +258,33 @@ services:
         max-size: 10mb
 
 volumes:
+  openbao_data:
   postgres_data:
   nats_data:
+  secrets_postgres:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_identity:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_smiths:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_materials:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
 
 networks:
   rivendell_forge:

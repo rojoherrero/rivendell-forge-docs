@@ -56,10 +56,10 @@
 
 ### 5.1 — Docs & Infrastructure (`rivendell-forge-docs`)
 - [x] Write **ADR 0011 — Externalized YAML Configuration & OpenBao Secrets Vault** (`docs/adr/0011-config-and-secrets-vault.md`).
-- [ ] Add `openbao` + one-shot `openbao-init` (with HCL policies, AppRoles, and `openbao-agent` templates) + per-service `tmpfs` secret volumes (`secrets_postgres`, `secrets_identity`, `secrets_smiths`, `secrets_materials`) to `infra/compose.yml`.
-- [ ] Update `infra/postgres/init/01-init-schemas.sh` to read `*_DB_PASSWORD_FILE` (falling back to `*_DB_PASSWORD` env var so `compose.test.yml` keeps working unchanged!).
-- [ ] Add `infra/config/{identity,smiths,materials}.yaml` Compose environment overlays and remove plaintext passwords from `infra/compose.yml`.
-- [ ] Add `infra/bao-token.sh`, update `infra/up.sh` & `infra/down.sh` (`--reset` also clears `rivendell-forge_openbao_data`), and update `infra/README.md` (document OpenBao UI on `http://localhost:8200`, `bao-token.sh`, and secret layout).
+- [x] Add `openbao` + one-shot `openbao-init` (with HCL policies, AppRoles, and `openbao-agent` templates) + per-service `tmpfs` secret volumes (`secrets_postgres`, `secrets_identity`, `secrets_smiths`, `secrets_materials`) to `infra/compose.yml`.
+- [x] Update `infra/postgres/init/01-init-schemas.sh` to read `*_DB_PASSWORD_FILE` (falling back to `*_DB_PASSWORD` env var so `compose.test.yml` keeps working unchanged!).
+- [x] Add `infra/config/{identity,smiths,materials}.yaml` Compose environment overlays and remove plaintext passwords from `infra/compose.yml`.
+- [x] Add `infra/bao-token.sh`, update `infra/up.sh` & `infra/down.sh` (`--reset` also clears `rivendell-forge_openbao_data`), and update `infra/README.md` (document OpenBao UI on `http://localhost:8200`, `bao-token.sh`, and secret layout).
 
 ### 5.2 — `rivendell-forge-identity` (Go)
 - [ ] Add `gopkg.in/yaml.v3` + `config/default.yaml` (baked into `Containerfile`).
