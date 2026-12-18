@@ -35,3 +35,18 @@ Each service lives in its own sibling repository under `rivendell-project/` and 
 3. **[`rivendell-forge-web`](https://github.com/rojoherrero/rivendell-forge-web)** *(Slice 3 — React/TypeScript)*: Single-origin Dark Elven Twilight Forge UI behind the Caddy gateway (`:8080`).
 4. **[`rivendell-forge-materials`](https://github.com/rojoherrero/rivendell-forge-materials)** *(Slice 3 — Swift 6)*: Raw-material ledger and atomic stock reservations (REST `:8083` + internal gRPC `:9093`).
 5. *Planned (see [dev/roadmap.md](dev/roadmap.md))*: OpenTelemetry (Slice 5), `commissions` (Slice 6), Patron Portal `rivendell-forge-portal` (Slice 7), `treasury` (Slice 8), `procurement` (Slice 9), Edge Gateway & Microfrontends (Slice 10), `lorekeeper` AI (Slice 11).
+
+## Running Locally & Default Login
+
+```bash
+cd infra
+./up.sh        # rebuilds all images (--network=host) and starts the stack at http://localhost:8080
+./down.sh      # stops and removes containers & network (add --reset to wipe dev volumes)
+```
+
+### Default Seeded Steward Account (Local Dev)
+
+- **URL:** `http://localhost:8080`
+- **Email / Username:** `elrond@rivendell.elf`
+- **Password:** `mithril-steward-secret`
+- **Role:** `steward` *(overridable via `BOOTSTRAP_STEWARD_EMAIL`, `BOOTSTRAP_STEWARD_NAME`, and `BOOTSTRAP_STEWARD_PASSWORD` in `infra/.env`)*

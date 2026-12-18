@@ -7,9 +7,22 @@ Shared Podman Compose setup for running **PostgreSQL** (`postgres:17-alpine`), *
 ```bash
 cd infra
 cp .env.example .env   # optional — compose.yml has local defaults
-podman-compose --podman-build-args="--network=host" up -d --build
+./up.sh                # rebuild all service images (--network=host) and start stack
 # Open http://localhost:8080 (seeded steward: elrond@rivendell.elf / mithril-steward-secret)
 ```
+
+Convenience scripts in `infra/`:
+- `./up.sh` — cleanly rebuilds all images (`--network=host`) and starts/restarts the stack without `crun exec.fifo` errors (`--no-cache` for a clean cold recompile, `--no-build` to skip rebuilding, `--reset` to wipe dev Postgres/NATS volumes first, `--logs` to follow logs).
+- `./down.sh` — stop and remove stack containers & network (`--reset` to also wipe dev Postgres/NATS volumes).
+
+### Default App Login (Seeded Steward)
+
+| Field | Default Value | Env Override |
+| --- | --- | --- |
+| **URL** | `http://localhost:8080` | — |
+| **Email / Username** | `elrond@rivendell.elf` | `BOOTSTRAP_STEWARD_EMAIL` |
+| **Password** | `mithril-steward-secret` | `BOOTSTRAP_STEWARD_PASSWORD` |
+| **Role** | `steward` | — |
 
 Verify health through the Gateway:
 
