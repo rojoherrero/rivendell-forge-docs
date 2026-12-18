@@ -76,13 +76,13 @@ flowchart LR
 - [x] Standardize end-to-end `X-Request-Id` / `correlation_id` (and `causation_id`) propagation across Gateway → HTTP → structured JSON logs → NATS `EventMetadata`
 - [x] Add **Materials** (`rivendell-forge-materials` in Swift 6 with internal gRPC `:9093` per ADR 0008 & ADR 0010, Transactional Outbox → `FORGE_MATERIALS`, Reservation TTL Sweeper, and Materials Vault UI in `rivendell-forge-web`)
 
-### Slice 4 — Refactoring, Code Quality & Unit Test Coverage *(In Progress)*
-Tracked in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md) (zero contract/behavior regressions, plus uniform `make coverage` HTML/LCOV JaCoCo-equivalent reporting in every repo):
+### Slice 4 — Refactoring, Code Quality & Unit Test Coverage *(Complete)*
+All 4 apps refactored under SOLID/SRP/DIP (≤ 350 LOC ceiling), uniform `make coverage` HTML/LCOV reporting added, and isolated `tmpfs` integration testing wired across all backend services (retrospective in [docs/retrospectives.md](../docs/retrospectives.md)):
 - [x] **Slice 4.1 — `rivendell-forge-web` (React/TS):** Add `@vitest/coverage-v8` (`make coverage`), split oversized page components, flatten JSX nesting, and expand unit/component test coverage (4 → 31 tests; 55.61% → 96.65% lines; max file 835 → 338 LOC)
 - [x] **Slice 4.2 — `rivendell-forge-materials` (Swift 6):** Add containerized `swift test --enable-code-coverage` + `llvm-cov` (`make coverage`), split `MaterialsService`, `PostgresUnitOfWork`, `OutboxRelay`, HTTP, gRPC & NATS adapters, flatten closures, and expand Swift unit tests (6 → 30 tests; 29.16% → 81.23% whole-repo lines / 99.33% non-DB; max file 836 → 273 LOC)
 - [x] **Slice 4.3 — `rivendell-forge-identity` (Go):** Add `go test -race -coverprofile` + `go tool cover -html` (`make coverage`) and `make vet`, enable `sqlc` `Querier` interface, split HTTP handlers, Postgres repos & services, and expand unit tests (30.0% → 80.04% whole-repo statements / 87.61% `internal/`; max file 539 → 252 LOC)
 - [x] **Slice 4.4 — `rivendell-forge-smiths` (Rust):** Add `cargo-llvm-cov` (`make coverage`), flatten `consumer.rs`, split `outbox.rs`, rename `uow.rs` → `unit_of_work.rs` + `mapping.rs`, add `SmithUseCases`/`IdentityEventHandler` DIP traits & JWKS refresh-on-`InvalidSignature`, and expand Rust unit tests (20 → 42 tests; 80.44% whole-repo pure prod lines / 97–100% domain+app+HTTP+JWKS; max file 544 → 321 LOC)
-- [ ] **Slice 4.5 — Ephemeral Integration Test Stack:** Add RAM-backed `tmpfs` `infra/compose.test.yml` (`postgres-test` `:5433` + `nats-test` `:4223`) and wire `make test-integration` across `materials`, `identity`, and `smiths` (detailed in [dev/slice-4-refactoring-plan.md](slice-4-refactoring-plan.md))
+- [x] **Slice 4.5 — Ephemeral Integration Test Stack & E2E Smoke:** Add RAM-backed `tmpfs` `infra/compose.test.yml` (`postgres-test` `:5433` + `nats-test` `:4223`/`:8223`) + shared `infra/run-with-test-infra.sh`, wire `make test-integration` across `identity`, `smiths`, and `materials`, verify all 3 suites pass in isolation, and verify full-stack `podman-compose up -d --build` E2E on `http://localhost:8080`
 
 ### Slice 5 — OpenTelemetry & Distributed Observability *(Planned)*
 Tracked in [dev/slice-5-opentelemetry-plan.md](slice-5-opentelemetry-plan.md):

@@ -7,7 +7,7 @@ Shared Podman Compose setup for running **PostgreSQL** (`postgres:17-alpine`), *
 ```bash
 cd infra
 cp .env.example .env   # optional — compose.yml has local defaults
-podman-compose up -d --build
+podman-compose --podman-build-args="--network=host" up -d --build
 # Open http://localhost:8080 (seeded steward: elrond@rivendell.elf / mithril-steward-secret)
 ```
 
@@ -46,6 +46,20 @@ podman-compose up -d
 - **NATS JetStream:**
   `nats://localhost:4222`
 
+## Ephemeral Integration Test Stack (`compose.test.yml`)
+
+Each backend microservice (`identity`, `smiths`, `materials`) runs `make test-integration` against an isolated, **RAM-backed (`tmpfs`), volume-free** Compose stack (`rivendell-forge-test`) on non-conflicting localhost ports so integration tests never depend on or wipe the main development database:
+
+- **`postgres-test`** (`postgres:17-alpine`) on **`127.0.0.1:5433`** (reuses `./postgres/init/01-init-schemas.sh`)
+- **`nats-test`** (`nats:2-scratch`, JetStream enabled) on **`127.0.0.1:4223`** (client) & **`127.0.0.1:8223`** (HTTP `/healthz`)
+
+The shared wrapper `infra/run-with-test-infra.sh` handles startup, TCP readiness checks, and `trap ... EXIT` teardown automatically. Optional debug flags:
+
+```bash
+KEEP_TEST_INFRA=1 make test-integration   # leave test stack up after tests finish
+SKIP_TEST_INFRA=1 make test-integration   # reuse already-running test stack (or custom DATABASE_URL/NATS_URL)
+```
+
 ## Local Log Files (`infra/logs/`)
 
 Application services (`identity`, `smiths`, `materials`) support an optional `LOG_DIR` env var (`/var/log/forge` in `compose.yml`, bind-mounted from `infra/logs/` with `:z` + `keep-id:uid=65532,gid=65532` for rootless Podman `nonroot` compatibility). They tee pure structured JSON lines to both `stdout` (so `podman-compose logs` still works) and daily UTC-rolled files:
@@ -73,4 +87,4 @@ tail -f infra/logs/materials-$(date -u +%F).log | jq .
 cd infra && podman-compose up -d --build --force-recreate
 ```
 
-> **Note:** `compose.yml` uses `:ro,Z` on the Postgres init bind mount and `:z` (shared) on `infra/logs` for rootless Podman + SELinux compatibility on Linux.
+> **Note:** `compose.yml` and `compose.test.yml` use `:ro,z` (shared read-only) on the Postgres init bind mount and `:z` (shared) on `infra/logs` so both stacks coexist safely under rootless Podman + SELinux on Linux.

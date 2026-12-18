@@ -1,0 +1,43 @@
+name: rivendell-forge-test
+
+services:
+  postgres-test:
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rivendell_forge}
+      POSTGRES_USER: ${POSTGRES_USER:-forge_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forge_admin_dev}
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER:-identity_user}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity_dev_pass}
+      SMITHS_DB_USER: ${SMITHS_DB_USER:-smiths_user}
+      SMITHS_DB_PASSWORD: ${SMITHS_DB_PASSWORD:-smiths_dev_pass}
+      MATERIALS_DB_USER: ${MATERIALS_DB_USER:-materials_user}
+      MATERIALS_DB_PASSWORD: ${MATERIALS_DB_PASSWORD:-materials_dev_pass}
+    ports:
+      - "127.0.0.1:5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_USER:-forge_admin} -d ${POSTGRES_DB:-rivendell_forge}"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+    networks:
+      - rivendell_forge_test
+
+  nats-test:
+    image: docker.io/library/nats:2-scratch
+    command: ["-js", "-sd", "/tmp/nats", "-m", "8222"]
+    ports:
+      - "127.0.0.1:4223:4222"
+      - "127.0.0.1:8223:8222"
+    tmpfs:
+      - /tmp/nats
+    networks:
+      - rivendell_forge_test
+
+networks:
+  rivendell_forge_test:
+    driver: bridge

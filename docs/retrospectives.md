@@ -95,3 +95,32 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 - **SwiftPM `Containerfile` requires `Tests/` directory presence:** Copying only `Sources/` without `Tests/` caused SwiftPM to scan `/src` for the declared `testTarget` and fail with overlapping sources. Copying `Tests ./Tests` before `swift build -c release --product ...` keeps the target layout valid without compiling tests.
 - **`swift-service-lifecycle` graceful shutdown vs. `Task.isCancelled`:** `ServiceGroup` signals graceful shutdown *before* cancelling tasks; background loops (`OutboxRelay`, `ReservationSweeper`) must wrap their loops in `cancelWhenGracefulShutdown { ... }` so `SIGTERM` exits cleanly in milliseconds instead of hitting Podman's 10-second `SIGKILL` timeout.
 - **Async teardown in Swift tests (`defer { Task { ... } }`):** Just like Go's `defer pool.Close()` pitfall, spawning an unstructured `Task` inside `defer` races with `pgClient` shutdown and leaves test rows behind. Always `await` cleanup queries explicitly before shutting down the Postgres client.
+
+
+---
+
+## Slice 4 — Refactoring, Code Quality, Coverage & Ephemeral Test Infra (2026-12-14 to 2026-12-18)
+
+### Quantitative Outcomes Across All 4 Applications
+
+| App / Repo | Stack | Max Source File (Before → After) | Unit Tests | Whole-Repo Coverage (Before → After) | Core / Non-DB Coverage |
+| --- | --- | --- | ---: | --- | --- |
+| `rivendell-forge-web` (4.1) | React 19 / TS | 835 → **338 LOC** | 4 → **31** | 55.61% → **96.65%** lines | **96.65%** |
+| `rivendell-forge-materials` (4.2) | Swift 6 | 836 → **273 LOC** | 6 → **30** | 29.16% → **81.23%** lines | **99.33%** |
+| `rivendell-forge-identity` (4.3) | Go 1.27 | 539 → **252 LOC** | 12 → **full suites** | 30.0% → **80.04%** stmts | **87.61%** (`internal/`) |
+| `rivendell-forge-smiths` (4.4) | Rust 1.100 | 544 → **321 LOC** | 20 → **42** | 58.37% *(incl. tests)* → **80.44%** *(pure prod)* | **97–100%** (`domain`/`app`/`http`/`jwks`) |
+
+### What Worked Really Well
+- **3-step safety rhythm per repo (`make coverage` baseline → SOLID/DIP split → unit test expansion):** Pausing feature work to enforce a hard 350 LOC ceiling and narrow consumer-defined DIP traits (`sqlcgen.Querier`, `AuthUseCases`/`IdentityUseCases`, `SmithUseCases`, `IdentityEventHandler`, Swift repository/publisher protocols) eliminated every god-file and pushed all 4 repos past **80%+ whole-repo** coverage with zero wire-contract or DB-schema regressions.
+- **Uniform `make coverage` contract across 4 ecosystems:** Every repo now exposes `make coverage` emitting terminal summaries, `coverage/index.html`, and machine-readable profiles (`lcov.info` / `coverage.out`), with `coverage/` excluded from Git and container build contexts.
+- **Polyglot ephemeral `tmpfs` integration stack (`infra/compose.test.yml` + `infra/run-with-test-infra.sh` — Slice 4.5):** Booting RAM-backed Postgres (`:5433`) + NATS JetStream (`:4223`/`:8223`) via one shared shell wrapper gave identical zero-friction isolation across Go (`1.38s`), Rust (`0.61s`), and Swift (`0.36s`) without Testcontainers SDK drift or wiping live dev data.
+- **JWKS parity across services:** Implementing rate-limited refresh-on-`InvalidSignature` in `smiths` (matching `materials`) closed the Slice 3 ephemeral-key restart pitfall and was verified against an in-process Axum JWKS server.
+
+### Friction & Lessons Learned
+- **SELinux mount labels when dev & test Compose stacks coexist:** Using private `:ro,Z` on `./postgres/init` caused label contention if both `compose.yml` and `compose.test.yml` ran concurrently. Switching both to shared `:ro,z` lets `make test-integration` run safely alongside the live dev stack.
+- **Postgres TCP readiness vs. initdb Unix socket:** During first boot of `postgres:17-alpine`, `pg_isready` without `-h 127.0.0.1` can return ready on the temporary initdb Unix socket before `01-init-schemas.sh` finishes and TCP starts. Explicitly probing `pg_isready -h 127.0.0.1 -p 5432` plus NATS `http://127.0.0.1:8223/healthz` prevents flaky startup races.
+- **Go test caching on integration tests:** `go test -tags=integration ./...` caches passing runs when Go source files haven't changed even if test infra changed; passing `-count=1` guarantees live execution every time.
+- **`podman-compose` build networking:** Newer `podman-compose` versions can ignore `build.network: host` inside `compose.yml`; invoking `podman-compose --podman-build-args="--network=host" up -d --build` guarantees `go mod download`, `npm ci`, and `swift package resolve` have reliable host DNS resolution.
+
+### Adjustments for Slice 5 (OpenTelemetry & Distributed Observability)
+- With SOLID boundaries, DIP traits, `make coverage`, and isolated `make test-integration` now uniform across Go, Rust, and Swift, Slice 5 instrumentation can proceed cleanly in parallel across services while keeping `OTEL_EXPORTER_OTLP_ENDPOINT` zero-overhead when unset.
