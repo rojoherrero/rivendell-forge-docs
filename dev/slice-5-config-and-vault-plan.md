@@ -62,9 +62,9 @@
 - [x] Add `infra/bao-token.sh`, update `infra/up.sh` & `infra/down.sh` (`--reset` also clears `rivendell-forge_openbao_data`), and update `infra/README.md` (document OpenBao UI on `http://localhost:8200`, `bao-token.sh`, and secret layout).
 
 ### 5.2 — `rivendell-forge-identity` (Go)
-- [ ] Add `gopkg.in/yaml.v3` + `config/default.yaml` (baked into `Containerfile`).
-- [ ] Refactor `cmd/identity/config.go` to load `default.yaml` → `CONFIG_FILE` → env → `*_FILE` (`DATABASE_PASSWORD_FILE`, `JWT_SIGNING_PRIVATE_KEY_FILE`, `BOOTSTRAP_STEWARD_PASSWORD_FILE`), assemble URL-encoded `DATABASE_URL`, wire Outbox/HTTP/DB pool tuning from config, and remove hardcoded fallback passwords.
-- [ ] Expand unit tests in `cmd/identity/config_test.go` (YAML parsing, precedence, `*_FILE` trimming, missing secret fail-fast) and verify `make vet`, `make test`, `make coverage`, `make test-integration`.
+- [x] Add `gopkg.in/yaml.v3` + `config/default.yaml` (baked into `Containerfile`).
+- [x] Refactor `cmd/identity/config.go` into `internal/config` to load `default.yaml` → `CONFIG_FILE` → env → `*_FILE` (`DATABASE_PASSWORD_FILE`, `JWT_SIGNING_PRIVATE_KEY_FILE`, `BOOTSTRAP_STEWARD_PASSWORD_FILE`), assemble URL-encoded `DATABASE_URL`, wire Outbox/HTTP/DB pool/NATS/JWT/logging tuning from config, and remove hardcoded fallback passwords.
+- [x] Expand unit tests (`internal/config/{loader,env,validate,schema}_test.go`, `cmd/identity/config_test.go`, adapter option tests) and verify `make vet`, `make test`, `make coverage`, `make test-integration`, and OpenBao container smoke test.
 
 ### 5.3 — `rivendell-forge-smiths` (Rust)
 - [ ] Add YAML parser (`serde_yml` / `serde_yaml_ng`) + `config/default.yaml` (baked into `Containerfile`).
