@@ -67,9 +67,9 @@
 - [x] Expand unit tests (`internal/config/{loader,env,validate,schema}_test.go`, `cmd/identity/config_test.go`, adapter option tests) and verify `make vet`, `make test`, `make coverage`, `make test-integration`, and OpenBao container smoke test.
 
 ### 5.3 — `rivendell-forge-smiths` (Rust)
-- [ ] Add YAML parser (`serde_yml` / `serde_yaml_ng`) + `config/default.yaml` (baked into `Containerfile`).
-- [ ] Refactor `src/config.rs` to load `default.yaml` → `CONFIG_FILE` → env → `*_FILE` (`DATABASE_PASSWORD_FILE`), wire `OutboxRelayConfig`, DB pool `max_connections`, and `jwt_leeway` from config, and remove hardcoded fallback password.
-- [ ] Expand unit tests in `src/tests.rs` and verify `make fmt`, `make lint`, `make test`, `make coverage`, `make test-integration`.
+- [x] Add `serde_yaml_ng` + `url` + `config/default.yaml` (baked into `Containerfile`).
+- [x] Refactor `src/config.rs` into `src/config/` to load `default.yaml` → `CONFIG_FILE` → env → `*_FILE` (`DATABASE_PASSWORD_FILE`), wire `OutboxRelayConfig`, DB pool `max_connections`, `server.shutdown_timeout`, `logging.level`, and `jwks` (`jwt_leeway` + `jwks_http_timeout`, split into `jwks/{mod,cache}.rs`) from config, and remove hardcoded fallback password.
+- [x] Add split unit tests in `src/config/tests/` and verify `make fmt`, `make lint`, `make test`, `make coverage`, `make test-integration`, and OpenBao + `identity` container smoke test.
 
 ### 5.4 — `rivendell-forge-materials` (Swift 6)
 - [ ] Add `Yams` + `config/default.yaml` (bundled/copied into `Containerfile`).
