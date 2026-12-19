@@ -29,3 +29,19 @@
 - Evaluated local mocking approaches to avoid booting and rebuilding the entire polyglot stack during focused single-service or UI development while preventing mock drift.
 - Documented full comparison of **MSW**, **Stoplight Prism** (OpenAPI REST + validation proxy), **Bavix GripMock** (Go gRPC stubs from `.proto`), and **Microcks** (all-in-one OpenAPI/gRPC/AsyncAPI hub + contract testing) in `dev/local-mocking-options.md`.
 - Logged as unscheduled future work in `dev/roadmap.md` (Section 3 — Icebox), targeted for revisit around Slice 7 (`commissions` internal gRPC) or Slices 8/11 (UI / microfrontends).
+
+---
+
+## 2026-12-19 — Slice 5 Complete (5.2–5.5): Polyglot YAML Config, OpenBao Secrets & Full-Stack Verification
+
+- Completed externalized YAML configuration (`config/default.yaml` baked at `/etc/forge/default.yaml` + `CONFIG_FILE` overlay → env vars → `*_FILE` secrets) and removed all hardcoded secret fallbacks across all 3 backend microservices:
+  - **5.2 `rivendell-forge-identity` (Go):** Modular `internal/config/{schema,loader,env,validate}.go` (100% package coverage, 82.8% whole-repo) + `gopkg.in/yaml.v3` (`KnownFields(true)`).
+  - **5.3 `rivendell-forge-smiths` (Rust):** Modular `src/config/{duration,schema,overlay,env,validate,mod}.rs` + `adapter/jwks/{mod,cache}.rs` SRP split (82.32% pure prod line coverage) + `serde_yaml_ng` (`deny_unknown_fields`).
+  - **5.4 `rivendell-forge-materials` (Swift 6):** Modular `Sources/MaterialsCore/Config/{ConfigDuration,ConfigSchema,ConfigYAML,ConfigEnv,ConfigValidator,ConfigLoader}.swift` (83.58% whole-repo line coverage) + `Yams` with strict `Node` key-allowlist validation.
+- **5.5 Full-Stack Verification:**
+  - Verified clean `infra/up.sh --reset` full-stack boot (`openbao`, `openbao-init`, `postgres`, `nats`, `identity`, `smiths`, `materials`, `web`, `gateway`) with zero plaintext passwords in source or Compose.
+  - Verified redacted startup config logs across all 3 services, `--healthcheck`, seeded materials (`6`), and E2E requests through Caddy gateway `:8080`.
+  - Verified per-service `tmpfs` secret isolation (`0400`, UID `65532`; `smiths` and `materials` see only their own `db_password`).
+  - Verified Ed25519 JWT signing key persistence across `infra/up.sh --no-build` restart: identical JWKS public key and pre-restart access token accepted (`200 OK`) across `/v1/auth/me`, `/v1/smiths`, and `/v1/materials`.
+  - Verified all 3 `make test-integration` suites pass Vault-free against ephemeral `infra/compose.test.yml`.
+- Updated `dev/roadmap.md` (marked Slice 5 complete) and recorded Slice 5 learnings in `docs/retrospectives.md`.

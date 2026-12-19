@@ -31,8 +31,29 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-echo "[forge] Stopping stack..."
-podman-compose -f "${COMPOSE_FILE}" down "${EXTRA_ARGS[@]}"
+echo "[forge] Shutting down Compose stack..."
+podman-compose -f "${COMPOSE_FILE}" down "${EXTRA_ARGS[@]}" | awk '
+  /^rivendell-forge_rivendell_forge$/ {
+    print "[forge] Removed network: " $0
+    next
+  }
+  /^[0-9a-f]{64}$/ {
+    print "[forge] Removed pod: " substr($0, 1, 12)
+    next
+  }
+  /^rivendell-forge_/ {
+    count[$0]++
+    if (count[$0] == 1) {
+      if (!seen_stop) { print "[forge] Stopped containers:"; seen_stop = 1 }
+      print "  - " $0
+    } else {
+      if (!seen_rm) { print "[forge] Removed containers:"; seen_rm = 1 }
+      print "  - " $0
+    }
+    next
+  }
+  { print }
+'
 
 if [[ "${RESET}" == "1" ]]; then
   echo "[forge] Removing dev OpenBao, Postgres, NATS & tmpfs secret volumes..."

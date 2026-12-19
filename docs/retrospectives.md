@@ -124,3 +124,21 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 
 ### Adjustments for Slice 5 (OpenTelemetry & Distributed Observability)
 - With SOLID boundaries, DIP traits, `make coverage`, and isolated `make test-integration` now uniform across Go, Rust, and Swift, Slice 5 instrumentation can proceed cleanly in parallel across services while keeping `OTEL_EXPORTER_OTLP_ENDPOINT` zero-overhead when unset.
+
+---
+
+## Slice 5 — Externalized YAML Configuration & OpenBao Secrets Vault
+
+### What Worked Well
+- **Vault-agnostic `*_FILE` contract across 3 languages:** Keeping OpenBao completely outside Go, Rust, and Swift binaries (rendered once at startup by `openbao-init` + `bao agent` with `exit_after_auth = true` into per-service RAM-backed `tmpfs` volumes) gave us real secret isolation (`0400`, UID `65532`), persistent Ed25519 JWT signing keys across restarts, and zero sidecar overhead — while keeping unit and `compose.test.yml` integration suites 100% Vault-free.
+- **Uniform polyglot config design:** Applying the exact same 4-layer precedence (`default.yaml` → `CONFIG_FILE` → env → `*_FILE`), Go-style duration strings (`ms`/`s`/`m`/`h`), strict unknown-key rejection, secret-free `--healthcheck`, and credential-redacting startup logs across Go (`internal/config`), Rust (`src/config`), and Swift 6 (`Sources/MaterialsCore/Config`) made each subsequent service faster and more predictable to implement and review.
+- **SRP splits & coverage gains:** Splitting config loaders into cohesive sub-modules (`schema`, `loader`, `env`, `validate`, `duration`) + splitting `smiths`'s `adapter/jwks` into `cache.rs` and `mod.rs` kept every production file cleanly ≤ 250 LOC and raised unit coverage in all three backend repos (`identity` 82.8%, `smiths` 82.32%, `materials` 83.58%).
+
+### Pitfalls & Learnings
+- **Rootless Podman `tmpfs` refcount & one-shot `depends_on`:** Named `tmpfs` volumes unmount if their active mount count drops to `0`, so holding `:ro` references on the long-lived `openbao` container preserves rendered secrets after `openbao-init` exits. Also, `podman restart <service>` rejects restarting containers whose `depends_on` includes an exited one-shot container (`openbao-init`); using `infra/up.sh --no-build` cleanly re-runs idempotent `openbao-init` and restarts services while preserving persistent OpenBao keys.
+- **Strict YAML rejection differs by ecosystem:** Go's `yaml.NewDecoder.KnownFields(true)` and Rust's `#[serde(deny_unknown_fields)]` enforce unknown-key rejection natively, whereas Swift's `Yams` `YAMLDecoder` ignores unknown keys by default — requiring an explicit `Yams.compose_all(yaml:)` AST key-allowlist pass to reject typos and accidental plaintext secrets (`database.password`) in YAML.
+- **Percent-encoding generated DB passwords:** Random secrets from OpenBao can include URI-reserved characters (`@`, `:`, `/`, `?`, `#`, `%`), so building PostgreSQL URIs via `net/url.UserPassword` (Go), `url::Url::set_password` (Rust), and RFC 3986 `percentEncodedPassword` (Swift) prevents silent DSN breakage.
+- **Cleaning stale `cargo-llvm-cov` artifacts after file-to-directory refactors:** Replacing `src/config.rs` with `src/config/mod.rs` left stale profdata referencing `config.rs` until running `cargo llvm-cov clean`.
+
+### Process / Engineering Adjustments
+- Future backend services (`commissions`, `treasury`, `procurement`, `lorekeeper`) should copy the established Slice 5 config + OpenBao AppRole/`tmpfs` template from day one, including secret-redacting startup logs and strict YAML key validation.
