@@ -131,3 +131,11 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
   - **Option B — 100% Native Zero-Server Linters + GitHub Actions CI:** $0, no external accounts — `golangci-lint` + `govulncheck` (Go), `cargo clippy -D warnings` + `cargo audit` (Rust), `eslint` + `eslint-plugin-sonarjs` + `tsc --noEmit` (TS), `swift-format lint` (Swift), optional SARIF GitHub Code Scanning.
   - **Option C — Self-Hosted SonarQube Community Build:** $0 local container (`sonarqube:community`), but **Swift is paid-only** and requires ~2–4 GB RAM (JVM + Elasticsearch + Postgres).
 - **Open questions if ever pursued:** Public GitHub repos (for free SonarCloud / Code Scanning) vs. strictly local; fast local `make check` vs. CI-only checks; when to turn informational coverage into hard fail thresholds.
+
+### Local Contract Mocking & Lightweight Dev Loops *(Logged 2026-12-19 — Future Work)*
+- **Goal:** Avoid building and running all polyglot services during focused single-service or frontend development without introducing mock drift (detailed comparison in [dev/local-mocking-options.md](local-mocking-options.md)).
+- **Candidate options:**
+  - **Frontend-only dev (Slice 8 `portal` / Slice 11 MFEs):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
+  - **Single-service backend dev (starting Slice 7 `commissions` → `materials` gRPC `:9093`):** Opt-in `compose.yml` `--profile mock` using **GripMock** (Go, ~15–30 MB, `.proto` + YAML/JSON stubs) + **Prism** (OpenAPI REST mocks + validation proxy), keeping lightweight real `identity` (Go) for Ed25519 JWT/JWKS.
+  - **All-in-one CNCF hub alternative:** **Microcks** (`quay.io/microcks/microcks-uber:latest-native`, ~100–200 MB vs ~400 MB–1 GB JVM) for unified OpenAPI + gRPC (+ optional AsyncAPI/NATS) mocking and contract conformance testing.
+- **Deferred trigger:** Revisit when Slice 7 (`commissions`) introduces cross-service gRPC calls or when heavy UI/MFE iteration begins in Slices 8/11.

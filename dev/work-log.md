@@ -21,3 +21,11 @@
 - Verified `secrets_{identity,smiths,materials}` permissions (`0400`, `65532:65532` under `keep-id:uid=65532,gid=65532`), cross-service isolation, valid Ed25519 PKCS#8 PEM parsing (`openssl pkey -pubout`), least-privilege AppRole policy enforcement (`smiths` allowed `forge/smiths`, denied `forge/identity`), and PostgreSQL auth for all 3 service users with rendered `db_password` files.
 - Verified persistence across `./down.sh` + restart without `--reset` (identical Ed25519 public key and DB auth).
 - Verified `infra/compose.test.yml` via `infra/run-with-test-infra.sh` still initializes all 3 Postgres roles/schemas cleanly using env-var fallback.
+
+---
+
+## 2026-12-19 — Investigation: Local Contract Mocking Options (Future Work / Icebox)
+
+- Evaluated local mocking approaches to avoid booting and rebuilding the entire polyglot stack during focused single-service or UI development while preventing mock drift.
+- Documented full comparison of **MSW**, **Stoplight Prism** (OpenAPI REST + validation proxy), **Bavix GripMock** (Go gRPC stubs from `.proto`), and **Microcks** (all-in-one OpenAPI/gRPC/AsyncAPI hub + contract testing) in `dev/local-mocking-options.md`.
+- Logged as unscheduled future work in `dev/roadmap.md` (Section 3 — Icebox), targeted for revisit around Slice 7 (`commissions` internal gRPC) or Slices 8/11 (UI / microfrontends).
