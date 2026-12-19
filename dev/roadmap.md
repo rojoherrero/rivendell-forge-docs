@@ -105,16 +105,20 @@ Tracked in [dev/slice-6-opentelemetry-plan.md](slice-6-opentelemetry-plan.md):
 ### Slice 9 — Treasury / Billing Service (`treasury`)
 - [ ] Add **Treasury / Billing** domain service (Go, Rust, or Swift) to collect money for commissions: pricing/invoices, deposits & final payments, refunds/voids, payment ledger, NATS integration with `commissions` (e.g. `CommissionQuoted` → `PaymentCollected` / `DepositPaid`), billing views in `rivendell-forge-web`, and patron invoice payment in `rivendell-forge-portal`
 
-### Slice 10 — Procurement / Suppliers Service (`procurement`)
+### Slice 10 — Native Android App (`rivendell-forge-android`)
+- [ ] Create dedicated native Android polyrepo **`rivendell-forge-android`** (Kotlin + Jetpack Compose + Material 3 styled with the **Dark Elven Twilight Forge** palette + OpenAPI-aligned HTTP client with Keystore-backed refresh-token rotation against the `:8080` gateway)
+- [ ] Implement a **role-aware** mobile experience gated by JWT `roles`: **Patrons** can self-register, submit/track commissions, and pay deposits/invoices; **Smiths** can toggle availability, view assigned commissions, and check Materials Vault stock levels (plus unit & Compose UI tests)
+
+### Slice 11 — Procurement / Suppliers Service (`procurement`)
 - [ ] Add **Procurement** domain service (Go, Rust, or Swift) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders in `rivendell-forge-web`
 
-### Slice 11 — Refactoring Round 2: Edge Gateway Evolution & Microfrontends *(Planned)*
-Tracked in [dev/slice-11-microfrontends-plan.md](slice-11-microfrontends-plan.md):
-- [ ] **Edge Gateway Upgrade & First-Layer JWT AuthN (`Envoy` vs. `xcaddy` vs. `Traefik` vs. Custom Go — TBD at 11.0):** Upgrade the single-origin `:8080` gateway with first-layer JWT authentication (whitelisting public `/v1/auth/register` alongside login/refresh/logout), rate limiting, caching headers for `/mf/*`, and observability/dashboard features (detailed in [dev/slice-11-microfrontends-plan.md](slice-11-microfrontends-plan.md))
+### Slice 12 — Refactoring Round 2: Edge Gateway Evolution & Microfrontends *(Planned)*
+Tracked in [dev/slice-12-microfrontends-plan.md](slice-12-microfrontends-plan.md):
+- [ ] **Edge Gateway Upgrade & First-Layer JWT AuthN (`Envoy` vs. `xcaddy` vs. `Traefik` vs. Custom Go — TBD at 12.0):** Upgrade the single-origin `:8080` gateway with first-layer JWT authentication (whitelisting public `/v1/auth/register` alongside login/refresh/logout), rate limiting, caching headers for `/mf/*`, and observability/dashboard features (detailed in [dev/slice-12-microfrontends-plan.md](slice-12-microfrontends-plan.md))
 - [ ] **Microfrontends (`@module-federation/vite`):** Evolve `rivendell-forge-web` (Staff Console) from a modular SPA into a thin App Shell (Host) + independently deployable domain Remotes (preference: independent polyrepos `rivendell-forge-mf-*`) behind `/mf/<remote>/*` alongside `rivendell-forge-portal`, with shared single-flight auth, React Query cache, Twilight Forge tokens, `<RemoteErrorBoundary>` isolation, and standalone per-remote `make coverage`
-- [ ] *(Optional Slice 11 candidate)* Second backend refactoring & coverage sweep across Slices 7–10 services (`commissions`, `treasury`, `procurement`)
+- [ ] *(Optional Slice 12 candidate)* Second backend refactoring & coverage sweep across Slices 7–11 services (`commissions`, `treasury`, `procurement`)
 
-### Slice 12 — AI Inside the Forge (`lorekeeper`)
+### Slice 13 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ---
@@ -135,7 +139,7 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
 ### Local Contract Mocking & Lightweight Dev Loops *(Logged 2026-12-19 — Future Work)*
 - **Goal:** Avoid building and running all polyglot services during focused single-service or frontend development without introducing mock drift (detailed comparison in [dev/local-mocking-options.md](local-mocking-options.md)).
 - **Candidate options:**
-  - **Frontend-only dev (Slice 8 `portal` / Slice 11 MFEs):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
+  - **Frontend-only dev (Slice 8 `portal` / Slice 12 MFEs):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
   - **Single-service backend dev (starting Slice 7 `commissions` → `materials` gRPC `:9093`):** Opt-in `compose.yml` `--profile mock` using **GripMock** (Go, ~15–30 MB, `.proto` + YAML/JSON stubs) + **Prism** (OpenAPI REST mocks + validation proxy), keeping lightweight real `identity` (Go) for Ed25519 JWT/JWKS.
   - **All-in-one CNCF hub alternative:** **Microcks** (`quay.io/microcks/microcks-uber:latest-native`, ~100–200 MB vs ~400 MB–1 GB JVM) for unified OpenAPI + gRPC (+ optional AsyncAPI/NATS) mocking and contract conformance testing.
-- **Deferred trigger:** Revisit when Slice 7 (`commissions`) introduces cross-service gRPC calls or when heavy UI/MFE iteration begins in Slices 8/11.
+- **Deferred trigger:** Revisit when Slice 7 (`commissions`) introduces cross-service gRPC calls or when heavy UI/MFE iteration begins in Slices 8/12.

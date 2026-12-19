@@ -44,7 +44,7 @@ flowchart LR
    - **Go (`rivendell-forge-identity`):** `go.opentelemetry.io/otel` + `otelhttp` + OTLP exporter + `slog` trace_id/span_id handler + Postgres/NATS span helpers.
    - **Rust (`rivendell-forge-smiths`):** `opentelemetry` + `opentelemetry-otlp` + `tracing-opentelemetry` layer on existing `tracing` subscriber + `axum` / NATS propagation.
    - **Swift 6 (`rivendell-forge-materials`):** `swift-distributed-tracing` + `swift-otel` (OTLP gRPC/HTTP) wired into `ServiceGroup` lifecycle, Hummingbird 2 middleware, `grpc-swift-2` interceptor, and pure SwiftNIO NATS header propagation.
-   - **Edge Gateway (`infra/caddy/Caddyfile`):** Native Caddy `tracing` directive (or aligned with Slice 11 gateway evolution).
+   - **Edge Gateway (`infra/caddy/Caddyfile`):** Native Caddy `tracing` directive (or aligned with Slice 12 gateway evolution).
 5. **Opt-In Local Observability Profile (`infra/compose.yml`):**
    - Activated only when running `podman-compose --profile observability up -d`.
    - All services degrade cleanly to no-op tracing when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset (zero impact on unit tests, integration tests, or default local runs).
