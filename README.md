@@ -34,7 +34,8 @@ Each service lives in its own sibling repository under `rivendell-project/` and 
 2. **[`rivendell-forge-smiths`](https://github.com/rojoherrero/rivendell-forge-smiths)** *(Slice 2 — Rust)*: Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation.
 3. **[`rivendell-forge-web`](https://github.com/rojoherrero/rivendell-forge-web)** *(Slice 3 — React/TypeScript)*: Single-origin Dark Elven Twilight Forge UI behind the Caddy gateway (`:8080`).
 4. **[`rivendell-forge-materials`](https://github.com/rojoherrero/rivendell-forge-materials)** *(Slice 3 — Swift 6)*: Raw-material ledger and atomic stock reservations (REST `:8083` + internal gRPC `:9093`).
-5. *Planned (see [dev/roadmap.md](dev/roadmap.md))*: Externalized Config & OpenBao Vault (Slice 5), OpenTelemetry (Slice 6), `commissions` (Slice 7), Patron Portal `rivendell-forge-portal` (Slice 8), `treasury` (Slice 9), `procurement` (Slice 10), Edge Gateway & Microfrontends (Slice 11), `lorekeeper` AI (Slice 12).
+5. **[`rivendell-forge-commissions`](https://github.com/rojoherrero/rivendell-forge-commissions)** *(Slice 7 — Go, Planned)*: Patron commission intake, staff quoting/approval, atomic material reservation via internal gRPC (`materials:9093`), local smith read-model coordination (`FORGE_SMITHS`), and commission lifecycle tracking.
+6. *Upcoming slices (see [dev/roadmap.md](dev/roadmap.md))*: Patron Portal `rivendell-forge-portal` (Slice 8), `treasury` (Slice 9), Native Android App `rivendell-forge-android` (Slice 10), `procurement` (Slice 11), Edge Gateway & Microfrontends (Slice 12), `lorekeeper` AI (Slice 13). *(Slices 4–6 complete: SOLID refactoring & ≥ 80% coverage, Externalized YAML Config & OpenBao Secrets Vault, and OpenTelemetry + Grafana LGTM observability.)*
 
 ## Running Locally & Default Login
 
