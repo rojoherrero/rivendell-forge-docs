@@ -12,8 +12,8 @@ cp .env.example .env   # optional — compose.yml has local defaults
 ```
 
 Convenience scripts in `infra/`:
-- `./up.sh` — cleanly rebuilds all images (`--network=host`) and starts/restarts the stack without `crun exec.fifo` errors (`--no-cache` for a clean cold recompile, `--no-build` to skip rebuilding, `--reset` to wipe dev OpenBao/Postgres/NATS volumes first, `--logs` to follow logs).
-- `./down.sh` — stop and remove stack containers & network (`--reset` to also wipe dev OpenBao/Postgres/NATS volumes).
+- `./up.sh` — cleanly rebuilds all images (`--network=host`) and starts/restarts the stack without `crun exec.fifo` errors (`--observability` to also start Grafana LGTM and enable OTLP distributed tracing + centralized structured logs, `--no-cache` for a clean cold recompile, `--no-build` to skip rebuilding, `--reset` to wipe dev OpenBao/Postgres/NATS/LGTM volumes first, `--logs` to follow logs).
+- `./down.sh` — stop and remove stack containers & network (`--reset` to also wipe dev OpenBao/Postgres/NATS/LGTM volumes).
 - `./bao-token.sh` — prints the local dev OpenBao root token from `rivendell-forge_openbao_data` on demand (never logged during `./up.sh`).
 
 ### Default App Login (Seeded Steward)
@@ -115,6 +115,22 @@ KEEP_TEST_INFRA=1 make test-integration   # leave test stack up after tests fini
 SKIP_TEST_INFRA=1 make test-integration   # reuse already-running test stack (or custom DATABASE_URL/NATS_URL)
 ```
 
+## Centralized Traces & Structured Logs (Opt-In Grafana LGTM — ADR 0012)
+
+OpenTelemetry traces and OTLP structured logs are **opt-in** so the default dev loop stays lightweight with zero exporter errors when observability is off:
+
+```bash
+cd infra
+./up.sh --observability        # starts Grafana LGTM + enables OTLP traces & logs on Caddy, identity, smiths, materials
+# Open Grafana UI at http://localhost:3000 (Explore / Drilldown: Tempo Traces + Loki Logs + Prometheus)
+```
+
+- **Grafana UI:** `http://127.0.0.1:3000` (`--profile observability` only; anonymous local Admin access enabled)
+- **Persistent telemetry storage:** Named volume `lgtm_data` mounted at `/data` persists Tempo traces, Loki logs, Prometheus metrics, and Grafana state across restarts (wiped only on `./up.sh --reset` or `./down.sh --reset`).
+- **OTLP receivers (loopback only):** `127.0.0.1:4318` (HTTP/Protobuf, used by Caddy gateway + `identity`, `smiths`, `materials` → `http://otel-lgtm:4318` for `/v1/traces` and `/v1/logs`) and `127.0.0.1:4317` (gRPC, available for optional local OTLP/gRPC clients)
+- **Log correlation:** When observability is active, backend services export structured logs via OTLP/HTTP to Loki (correlated with Tempo traces in Grafana Explore) *and* keep writing daily JSONL files to `infra/logs/` enriched with top-level `trace_id` and `span_id` fields.
+- **Returning to default mode:** Run `./up.sh --no-build` (or `./down.sh`) — `otel-lgtm` stops cleanly (preserving `lgtm_data`) and all services revert to silent no-op OTLP and local-only JSONL logs.
+
 ## Local Log Files (`infra/logs/`)
 
 Application services (`identity`, `smiths`, `materials`) configure `logging.dir: /var/log/forge` in `infra/config/<service>.yaml` (bind-mounted from `infra/logs/` with `:z` + `keep-id:uid=65532,gid=65532` for rootless Podman `nonroot` compatibility). They tee pure structured JSON lines to both `stdout` (so `podman-compose logs` still works) and daily UTC-rolled files:
@@ -123,12 +139,13 @@ Application services (`identity`, `smiths`, `materials`) configure `logging.dir:
 - `infra/logs/smiths-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/materials-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 
-Infrastructure containers (`openbao`, `openbao-init`, `postgres`, `nats`, `web`, `gateway`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
+Infrastructure containers (`openbao`, `openbao-init`, `postgres`, `nats`, `otel-lgtm` when enabled, `web`, `gateway`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
 
 - `infra/logs/openbao.log`
 - `infra/logs/openbao-init.log`
 - `infra/logs/postgres.log`
 - `infra/logs/nats.log`
+- `infra/logs/otel-lgtm.log` *(only with `--observability`)*
 - `infra/logs/web.log`
 - `infra/logs/gateway.log`
 

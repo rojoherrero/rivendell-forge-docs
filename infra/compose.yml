@@ -117,6 +117,33 @@ services:
         max-size: 10mb
 
   # ---------------------------------------------------------------------------
+  # Opt-In Observability Stack — Grafana LGTM All-in-One (ADR 0012)
+  # Activated only with `--profile observability` (or `./up.sh --observability`).
+  # Bundles Grafana UI (:3000) + OTel Collector (:4317/:4318) + Tempo (Traces)
+  # + Loki (Logs) + Prometheus (Metrics) with persistent /data volume.
+  # ---------------------------------------------------------------------------
+  otel-lgtm:
+    image: docker.io/grafana/otel-lgtm:latest
+    profiles: ["observability"]
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+    ports:
+      - "127.0.0.1:3000:3000" # Grafana Web UI (Explore / Drilldown: Tempo Traces + Loki Logs)
+      - "127.0.0.1:4317:4317" # OTLP gRPC receiver (optional local loopback ingress)
+      - "127.0.0.1:4318:4318" # OTLP HTTP receiver (Caddy gateway + services -> otel-lgtm:4318)
+    volumes:
+      - lgtm_data:/data
+    networks:
+      - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/otel-lgtm.log
+        max-size: 10mb
+
+  # ---------------------------------------------------------------------------
   # Microservices — built from sibling repositories under rivendell-project/
   # ---------------------------------------------------------------------------
   identity:
@@ -131,6 +158,9 @@ services:
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       JWT_SIGNING_PRIVATE_KEY_FILE: /run/secrets/jwt_signing_private_key
       BOOTSTRAP_STEWARD_PASSWORD_FILE: /run/secrets/bootstrap_steward_password
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
     ports:
       - "8081:8081"
     volumes:
@@ -162,6 +192,9 @@ services:
     environment:
       CONFIG_FILE: /etc/forge/config.yaml
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
     ports:
       - "8082:8082"
     volumes:
@@ -195,6 +228,9 @@ services:
     environment:
       CONFIG_FILE: /etc/forge/config.yaml
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
     ports:
       - "8083:8083"
       - "9093:9093"
@@ -236,10 +272,16 @@ services:
   gateway:
     image: docker.io/library/caddy:2-alpine
     restart: unless-stopped
+    environment:
+      OTEL_SERVICE_NAME: rivendell-forge-gateway
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${GATEWAY_OTEL_ENDPOINT:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
     ports:
       - "8080:8080"
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ./caddy/${CADDY_TRACING_SNIPPET:-tracing.disabled.caddy}:/etc/caddy/tracing.caddy:ro,z
     depends_on:
       identity:
         condition: service_healthy
@@ -261,6 +303,7 @@ volumes:
   openbao_data:
   postgres_data:
   nats_data:
+  lgtm_data:
   secrets_postgres:
     driver: local
     driver_opts:

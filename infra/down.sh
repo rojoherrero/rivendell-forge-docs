@@ -4,8 +4,8 @@ set -euo pipefail
 # Stops and removes The Forge of Rivendell local Compose stack (infra/compose.yml).
 #
 # Usage:
-#   ./down.sh            Stop and remove containers & network (preserves OpenBao/DB/NATS volumes)
-#   ./down.sh --reset    Stop, remove containers & network, AND wipe dev OpenBao/Postgres/NATS volumes
+#   ./down.sh            Stop and remove containers & network (preserves OpenBao/DB/NATS/LGTM volumes)
+#   ./down.sh --reset    Stop, remove containers & network, AND wipe dev OpenBao/Postgres/NATS/LGTM volumes
 #   ./down.sh -h|--help  Show this help message
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,7 +32,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 echo "[forge] Shutting down Compose stack..."
-podman-compose -f "${COMPOSE_FILE}" down "${EXTRA_ARGS[@]}" | awk '
+podman-compose --profile observability -f "${COMPOSE_FILE}" down "${EXTRA_ARGS[@]}" | awk '
   /^rivendell-forge_rivendell_forge$/ {
     print "[forge] Removed network: " $0
     next
@@ -56,11 +56,12 @@ podman-compose -f "${COMPOSE_FILE}" down "${EXTRA_ARGS[@]}" | awk '
 '
 
 if [[ "${RESET}" == "1" ]]; then
-  echo "[forge] Removing dev OpenBao, Postgres, NATS & tmpfs secret volumes..."
+  echo "[forge] Removing dev OpenBao, Postgres, NATS, LGTM & tmpfs secret volumes..."
   podman volume rm -f \
     rivendell-forge_openbao_data \
     rivendell-forge_postgres_data \
     rivendell-forge_nats_data \
+    rivendell-forge_lgtm_data \
     rivendell-forge_secrets_postgres \
     rivendell-forge_secrets_identity \
     rivendell-forge_secrets_smiths \

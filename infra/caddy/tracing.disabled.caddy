@@ -1,0 +1,2 @@
+# Tracing disabled (default mode — ADR 0012).
+# Activated automatically via `./up.sh --observability` using tracing.enabled.caddy.

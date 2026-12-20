@@ -142,3 +142,32 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 
 ### Process / Engineering Adjustments
 - Future backend services (`commissions`, `treasury`, `procurement`, `lorekeeper`) should copy the established Slice 5 config + OpenBao AppRole/`tmpfs` template from day one, including secret-redacting startup logs and strict YAML key validation.
+
+---
+
+## Slice 6 — OpenTelemetry & Distributed Observability (2026-12-19 to 2026-12-20)
+
+### Quantitative Outcomes & Verification Across All 4 Repositories
+
+| Repo / Stream | Stack | OTel Signal Stack | Unit Tests / Lint | Whole-Repo Coverage | Max Modified File | Ephemeral Integration |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| `rivendell-forge-docs` (6.1) | Compose + Caddy 2 | Grafana `otel-lgtm` (Tempo + Loki, `lgtm_data`) + Caddy OTLP/HTTP tracing snippets | `caddy validate` + `caddy adapt` PASS | N/A | N/A | Full-stack E2E + restart persistence + no-op PASS |
+| `rivendell-forge-identity` (6.2) | Go 1.27 | `otel v1.48.0` + `otlptracehttp` + `otlploghttp` + `otelslog` (`MultiHandler`) | `make vet` & `make test -race` PASS | **83.7%** stmts | **246 LOC** | `make test-integration` PASS |
+| `rivendell-forge-smiths` (6.3) | Rust 1.100 | `opentelemetry 0.33` + `tracing-opentelemetry 0.34` + `opentelemetry-appender-tracing` over pure-Rust `reqwest`/`rustls` | `make fmt`, `make lint` (0 warn), **69/69** PASS | **81.04%** pure prod lines | **299 LOC** | `make test-integration` **2/2** (`0.64s`) |
+| `rivendell-forge-materials` (6.4) | Swift 6 | `swift-distributed-tracing 1.8.0` + `swift-otel 1.6.1` (`MultiplexLogHandler`) | `make build` (0 warn), **51/51** PASS | **84.81%** lines | **268 LOC** | `make test-integration` PASS (`0.431s`) |
+
+### What Worked Really Well
+- **Contract-first multi-agent parallel waves:** Freezing ADR 0012, Spec 006, and the exact cross-service contract (`observability:` YAML, `OTEL_*` Layer-3 overrides, OTLP/HTTP endpoints, `outbox_events` columns, lowercase NATS `HPUB` headers, `/healthz`/`/readyz` exclusions, JSONL `trace_id`/`span_id`) in Wave 0 enabled 4-way zero-overlap parallel implementation in Wave 1 (Coordinator on `infra/` + 3 language-specific subagents on Go, Rust, and Swift), followed by strict serial ownership of `compose.test.yml` (Wave 2) and full OCI builds + E2E (Wave 3). All 4 services interoped cleanly across language boundaries on first boot.
+- **Hexagonal adapter boundary held firm:** Capturing ambient trace context exclusively in Postgres/HTTP/gRPC/NATS adapters kept `domain/`, `app/`, and `proto/forge/common/v1/envelope.proto` 100% free of OpenTelemetry dependencies across Go, Rust, and Swift, while rendering unified multi-hop Tempo waterfalls (5-span Gateway → Go Identity → Outbox → NATS → Rust Smiths; 4-span Gateway → Swift Materials → Outbox → NATS).
+- **Single-protocol OTLP/HTTP + pure-Rust TLS discipline:** Standardizing on OTLP/HTTP Protobuf (`http://otel-lgtm:4318/v1/{traces,logs}`) across Caddy, Go, Rust, and Swift avoided gRPC v1/v2 conflicts in Swift (`grpc-swift-2`) and let Rust reuse its existing pure-Rust `reqwest 0.12` (`rustls` + `ring`) client with zero OpenSSL, zero `aws-lc-sys`, and zero `tonic` in the static `musl` binary.
+- **Zero-overhead opt-in observability:** Default `./up.sh` runs without `otel-lgtm`, installs silent no-op tracers/local-only logging, and produces zero OTLP errors, while `./up.sh --observability` brings up persistent Grafana LGTM (`:3000`, `lgtm_data:/data`) unifying Tempo traces and Loki structured logs across restarts.
+
+### Friction & Lessons Learned (Real Wave 3 E2E Catches)
+- **Caddy 2.x native `tracing` speaks OTLP/HTTP, not gRPC:** Even though the initial Compose wiring pointed Caddy at `:4317`, live E2E immediately revealed Caddy 2.x's native `tracing` directive exports OTLP/HTTP; switching `GATEWAY_OTEL_ENDPOINT` to `http://otel-lgtm:4318` made root Gateway spans appear in Tempo immediately.
+- **Swift `swift-otel` exporter self-tracing loop:** Calling `OTel.makeLoggingBackend` *after* `InstrumentationSystem.bootstrap(tracingBackend.factory)` caused the log exporter's internal `AsyncHTTPClient` to snapshot the active tracer and self-trace its own `POST /v1/logs` exports. Constructing *both* `makeTracingBackend` and `makeLoggingBackend` before `InstrumentationSystem.bootstrap` (and wiring a standalone `JSONDailyLogHandler` as OTel's `diagnosticLogger`) eliminated self-tracing and log feedback loops completely.
+- **Rust OTLP log bridge span correlation & target recursion:** Pairing `OpenTelemetryTracingBridge` with explicit active `tracing-opentelemetry` span context attachment and filtering internal `opentelemetry`/`hyper`/`reqwest` targets gave 1-click Loki ↔ Tempo correlation without recursive export noise.
+- **Live E2E remains non-negotiable after parallel waves:** Every unit and isolated integration suite passed in Waves 1–2, yet the Wave 3 full-stack E2E pass against live Grafana LGTM caught two real cross-component telemetry bugs (Caddy protocol + Swift exporter bootstrap order) before merge.
+
+### Adjustments for Slice 7 (`commissions`)
+- Bootstrap every new backend service with the combined Slice 5 (YAML + OpenBao `*_FILE`) and Slice 6 (`observability:` + `OTEL_*` + outbox `traceparent`/`tracestate` + OTLP/HTTP traces & logs) template from day one.
+- Exercise `rivendell-forge-materials`'s `GRPCTracingInterceptor` (`:9093`) live end-to-end when `commissions` introduces the first cross-service internal gRPC call (`ReserveMaterial`).
