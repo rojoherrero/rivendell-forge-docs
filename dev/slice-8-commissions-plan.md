@@ -1,7 +1,7 @@
-# Slice 7 — Commissions Service (`rivendell-forge-commissions`) Plan
+# Slice 8 — Commissions Service (`rivendell-forge-commissions`) Plan
 
-> **Status:** Draft Plan (2026-12-20) — Repo Cloned & Spec 007 Drafted, Implementation Not Started  
-> **Spec & Per-Repo Plans:** [Spec 007](../specs/007-commissions-service.md), `rivendell-forge-commissions/dev/slice-7-commissions-plan.md`, `rivendell-forge-web/dev/slice-7-commissions-ui-plan.md`  
+> **Status:** Draft Plan (2026-12-20) — Repo Cloned & Spec 008 Drafted, Implementation Not Started  
+> **Spec & Per-Repo Plans:** [Spec 008](../specs/008-commissions-service.md), `rivendell-forge-commissions/dev/slice-8-commissions-plan.md`, `rivendell-forge-web/dev/slice-8-commissions-ui-plan.md`  
 > **Depends on:** [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md).
 
 ---
@@ -12,11 +12,11 @@
 | --- | --- | --- |
 | **1** | **Service Stack** | **Go** (`net/http` + `log/slog`, `pgx/v5` + `sqlc`, embedded `goose`, `google.golang.org/grpc` + `otelgrpc`, `nats.go`, OTel v1.48.0) per [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) & [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md). Balances the polyglot fleet (2 Go, 1 Rust, 1 Swift) and gives first-class `otelgrpc` client tracing against Swift `materials:9093`. |
 | **2** | **Reservation Lifecycle** | **Reserve on staff approval → Consume on forging start → Release on cancel** — matches `materials` gRPC's staff-only RBAC (`steward`, `master_smith`, `smith`) and real forge smelting physics. |
-| **3** | **Smiths Coordination** | **Local read-model projection in `commissions` only** — durable JetStream consumer (`DeliverAll`) on `FORGE_SMITHS` populates `commissions.smith_projections` to validate & surface active smiths, ranks, specialties, and live availability with zero sync HTTP coupling. `rivendell-forge-smiths` remains untouched in Slice 7. |
+| **3** | **Smiths Coordination** | **Local read-model projection in `commissions` only** — durable JetStream consumer (`DeliverAll`) on `FORGE_SMITHS` populates `commissions.smith_projections` to validate & surface active smiths, ranks, specialties, and live availability with zero sync HTTP coupling. `rivendell-forge-smiths` remains untouched in Slice 8. |
 | **4** | **Expired Reservations** | **Consume `FORGE_MATERIALS` (`forge.materials.v1.released` with `expired == true`)** — transitions affected `approved` commissions to `materials_expired` so staff can cleanly re-reserve or cancel. |
-| **5** | **Treasury / Quote Hooks** | **Include optional pricing/quote fields now** (`quoted_amount`, `quoted_currency`, `quoted_at`, plus `CommissionQuoted` event) so Slice 9 (`treasury`) plugs in with zero schema churn. |
-| **6** | **Staff UI** | **Add `/commissions` page & live health dot in `rivendell-forge-web`** via OpenAPI TypeScript codegen (`openapi/commissions-v1.yaml`), role-aware drawers/modals, and material/smith pickers. |
-| **7** | **Local Mocking** | **Deferred** (not in Slice 7; keep unit fakes + real ephemeral `compose.test.yml` + full Compose E2E). |
+| **5** | **Treasury / Quote Hooks** | **Include optional pricing/quote fields now** (`quoted_amount`, `quoted_currency`, `quoted_at`, plus `CommissionQuoted` event) so Slice 10 (`treasury`) plugs in with zero schema churn. |
+| **6** | **Staff UI (MFE-Native)** | **Build Staff `/commissions` views directly as a Microfrontend remote** (following the Slice 7 MFE blueprint) via OpenAPI TypeScript codegen (`openapi/commissions-v1.yaml`), role-aware drawers/modals, and material/smith pickers — plus thin route/nav & live health dot wiring in `rivendell-forge-web` App Shell. |
+| **7** | **Local Mocking** | **Deferred** (not in Slice 8; keep unit fakes + real ephemeral `compose.test.yml` + full Compose E2E). |
 | **8** | **Day-One Platform Parity** | Built from day one with Slice 4 SOLID/SRP (≤ 350 LOC ceiling, ≥ 80% coverage), Slice 5 YAML + OpenBao `*_FILE` secrets, and Slice 6 OTel OTLP/HTTP traces & logs + JSONL `trace_id`/`span_id` correlation. |
 
 ---
@@ -25,7 +25,7 @@
 
 ```mermaid
 flowchart LR
-    Web["rivendell-forge-web<br/>(/commissions + health dot)"] -->|"REST/JSON + Bearer JWT"| GW["Caddy Gateway (:8080)<br/>/v1/commissions* & /health/commissions"]
+    Web["Commissions MFE Remote +<br/>rivendell-forge-web App Shell"] -->|"REST/JSON + Bearer JWT"| GW["Caddy Gateway (:8080)<br/>/v1/commissions* & /health/commissions"]
     GW -->|"HTTP + X-Request-Id + traceparent"| COMM["rivendell-forge-commissions<br/>(Go :8084)"]
 
     COMM -->|"commissions_user"| PG[("Postgres<br/>schema: commissions")]
@@ -92,7 +92,7 @@ stateDiagram-v2
 - `required_materials`: list of `{ material_id (UUID), quantity (INT64 > 0) }`
 - `assigned_smith_id` (`UUID`, nullable)
 - `reservation_id` (`UUID`, nullable), `reservation_key` (`TEXT`), `reservation_attempt` (`INT`), `reservation_status` (`none` | `reserved` | `consumed` | `released` | `expired`), `reservation_expires_at` (`TIMESTAMPTZ`, nullable)
-- **Treasury / Quote hooks (Slice 9 ready):** `quoted_amount` (`BIGINT`, nullable — integer minor/coin units, e.g., silver pieces), `quoted_currency` (`TEXT`, default `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable)
+- **Treasury / Quote hooks (Slice 10 ready):** `quoted_amount` (`BIGINT`, nullable — integer minor/coin units, e.g., silver pieces), `quoted_currency` (`TEXT`, default `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable)
 - Audit fields: `approved_by`, `approved_at`, `started_at`, `completed_at`, `cancelled_at`, `cancellation_reason`, `completion_notes`, `created_by`, `created_at`, `updated_at`
 
 ---
@@ -133,8 +133,8 @@ All events embed `forge.common.v1.EventMetadata` (`event_id`, `occurred_at`, `co
 
 | Subject | Protobuf Message | Key Consumers (Current & Future) |
 | --- | --- | --- |
-| `forge.commissions.v1.submitted` | `CommissionSubmitted` | Audit / future `lorekeeper` (Slice 13) |
-| `forge.commissions.v1.quoted` | `CommissionQuoted` | Future `treasury` (Slice 9 — auto-create invoice/deposit schedule) |
+| `forge.commissions.v1.submitted` | `CommissionSubmitted` | Audit / future `lorekeeper` (Slice 14) |
+| `forge.commissions.v1.quoted` | `CommissionQuoted` | Future `treasury` (Slice 10 — auto-create invoice/deposit schedule) |
 | `forge.commissions.v1.approved` | `CommissionApproved` | Future `treasury` / `workshop` |
 | `forge.commissions.v1.assigned` | `CommissionAssigned` | Audit / future notifications |
 | `forge.commissions.v1.started` | `CommissionStarted` | Audit / future `workshop` |
@@ -143,7 +143,7 @@ All events embed `forge.common.v1.EventMetadata` (`event_id`, `occurred_at`, `co
 | `forge.commissions.v1.materials_expired` | `CommissionMaterialsExpired` | Staff alerts / audit |
 
 ### 5.3 Spec & Bruno Collection
-- `rivendell-forge-docs/specs/007-commissions-service.md` — full specification and acceptance criteria.
+- `rivendell-forge-docs/specs/008-commissions-service.md` — full specification and acceptance criteria.
 - `rivendell-forge-docs/bruno/commissions-v1/` — end-to-end Bruno walkthrough (`login` → `list materials` → `submit` → `check-materials` → `approve` → `assign` → `start` → `complete` + `cancel` & `expired` scenarios).
 
 ---
@@ -243,11 +243,12 @@ rivendell-forge-commissions/
 
 ---
 
-## 8. Staff Commissions UI (`rivendell-forge-web`)
+## 8. Staff Commissions UI (MFE Remote + `rivendell-forge-web` App Shell)
 
-- Regenerate OpenAPI TypeScript types (`make gen-api`) adding `src/api/gen/commissions.d.ts` and typed `commissionsClient` in `src/api/client.ts`.
-- Add `/commissions` navigation item and live **Commissions (Go)** health dot (`/health/commissions`) in `Layout.tsx` and `WorkbenchPage.tsx`.
-- Add modular SRP components under `src/features/commissions/` (all ≤ 350 LOC):
+Built natively as a **Microfrontend remote** (following the Slice 7 MFE repo/contract blueprint locked at Slice 7.0 — e.g., `mf-commerce` or `mf-commissions`) so zero monolithic SPA extraction is needed later:
+- Generate OpenAPI TypeScript types (`make gen-api`) for `commissions.d.ts` from `openapi/commissions-v1.yaml` and wire a typed `commissionsClient` via the Host Shell SDK's shared auth/single-flight refresh middleware (`forge_shell/api-auth`).
+- Wire `/commissions` remote route, navigation item, and live **Commissions (Go)** health dot (`/health/commissions`) in `rivendell-forge-web` App Shell (`Layout.tsx` / `WorkbenchPage.tsx`) + `/mf/<remote>/*` route in `infra/caddy/Caddyfile` & `infra/compose.yml`.
+- Build modular SRP components inside the remote (all ≤ 350 LOC):
   - `constants.ts` (status/priority/category Twilight Forge badges & labels)
   - `CommissionFilters.tsx` (status, category, priority filters)
   - `CommissionCard.tsx` (status badge, quote summary, reservation pill, assigned smith)
@@ -262,20 +263,20 @@ rivendell-forge-commissions/
 
 ```mermaid
 flowchart TD
-    W0["Wave 0 — Contract Freeze & Repo Bootstrap<br/>1. Spec 007 + openapi/commissions-v1.yaml + proto/forge/commissions/v1/events.proto + bruno/commissions-v1/<br/>2. Create SHA-256 repo rivendell-forge-commissions"]
+    W0["Wave 0 — Contract Freeze & Repo Bootstrap<br/>1. Spec 008 + openapi/commissions-v1.yaml + proto/forge/commissions/v1/events.proto + bruno/commissions-v1/<br/>2. Create SHA-256 repo rivendell-forge-commissions (and MFE remote repo if polyrepo)"]
 
     subgraph W1["Wave 1 — 3-Way Parallel Implementation (Zero File Overlap)"]
         direction LR
         S1["Stream A: rivendell-forge-docs/infra/<br/>OpenBao + Postgres init + compose + Caddy"]
         S2["Stream B: rivendell-forge-commissions (Go)<br/>Hexagonal service + gRPC client + OTel + unit tests + make coverage"]
-        S3["Stream C: rivendell-forge-web (React/TS)<br/>gen-api + /commissions UI + health dot + Vitest + make coverage"]
+        S3["Stream C: Commissions MFE Remote + App Shell<br/>gen-api + /commissions MFE + health dot + Vitest + make coverage"]
     end
 
-    W2["Wave 2 — Serial Integration Gate<br/>1. Cross-repo SOLID/contract audit<br/>2. make test-integration (identity → smiths → materials → commissions)<br/>3. rivendell-forge-web typecheck + lint + coverage"]
+    W2["Wave 2 — Serial Integration Gate<br/>1. Cross-repo SOLID/contract audit<br/>2. make test-integration (identity → smiths → materials → commissions)<br/>3. Commissions MFE + App Shell typecheck + lint + coverage"]
 
-    W3["Wave 3 — Full-Stack E2E & Observability Verification<br/>1. infra/up.sh --observability --reset (builds commissions + web)<br/>2. Verify live Go otelgrpc → Swift GRPCTracingInterceptor (:9093) trace in Tempo<br/>3. Verify FORGE_SMITHS projection, Reserve → Consume → Complete, Cancel → Release, TTL expiry → materials_expired<br/>4. Verify default infra/up.sh --no-build no-op mode"]
+    W3["Wave 3 — Full-Stack E2E & Observability Verification<br/>1. infra/up.sh --observability --reset (builds commissions + web + MFE)<br/>2. Verify live Go otelgrpc → Swift GRPCTracingInterceptor (:9093) trace in Tempo<br/>3. Verify FORGE_SMITHS projection, Reserve → Consume → Complete, Cancel → Release, TTL expiry → materials_expired<br/>4. Verify default infra/up.sh --no-build no-op mode"]
 
-    W4["Wave 4 — Docs Closeout & User Git Approval Gate<br/>Update Spec 007, roadmap, retrospectives, per-repo work-log.md<br/>Pause for user review before plan cleanup & commit/push"]
+    W4["Wave 4 — Docs Closeout & User Git Approval Gate<br/>Update Spec 008, roadmap, retrospectives, per-repo work-log.md<br/>Pause for user review before plan cleanup & commit/push"]
 
     W0 --> W1
     S1 --> W2
@@ -288,12 +289,12 @@ flowchart TD
 ### Shared-Resource Lock Rules
 - **`infra/compose.test.yml`** (`postgres-test:5433`, `nats-test:4223`): Coordinator only in Wave 2 (serial execution).
 - **Full OCI builds (`infra/up.sh` / `podman-compose --build`)**: Coordinator only in Wave 3.
-- **Per-repo plans:** Save repo-specific file-level implementation plans in `rivendell-forge-commissions/dev/slice-7-commissions-plan.md` and `rivendell-forge-web/dev/slice-7-commissions-ui-plan.md` before Wave 1 coding begins.
+- **Per-repo plans:** Save repo-specific file-level implementation plans in `rivendell-forge-commissions/dev/slice-8-commissions-plan.md` and the Commissions MFE / App Shell UI plan (`rivendell-forge-web/dev/slice-8-commissions-ui-plan.md`, to be moved/aligned to the remote repo once Slice 7 locks the MFE topology) before Wave 1 coding begins.
 
 ---
 
 ## 10. Minor Details to Confirm Before Wave 0
 
-1. **GitHub repository creation:** *(Done — `rojoherrero/rivendell-forge-commissions` created with SHA-256 object format and cloned locally with initial `AGENTS.md`, `README.md`, `dev/slice-7-commissions-plan.md`, and `dev/work-log.md`.)*
+1. **GitHub repository creation:** *(Done — `rojoherrero/rivendell-forge-commissions` created with SHA-256 object format and cloned locally with initial `AGENTS.md`, `README.md`, `dev/slice-8-commissions-plan.md`, and `dev/work-log.md`.)*
 2. **Deactivated assigned smith behavior:** When `SmithDeactivated` arrives from `FORGE_SMITHS` for a smith assigned to an unstarted (`submitted`/`approved`) commission, should `commissions` **keep `assigned_smith_id` with an `assigned_smith_active = false` warning badge** in the UI (so `master_smith` sees who was assigned and reassigns intentionally), or **automatically unassign (`assigned_smith_id = NULL`)**?
 3. **Default reservation TTL:** Should `POST /v1/commissions/{id}/approve` default `reservation_ttl_seconds` to **`0` (non-expiring)** unless staff enters a TTL (e.g., `3600` or `30` for testing expiry), or set a non-zero default (e.g., `86400` = 24h)?

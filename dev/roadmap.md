@@ -96,33 +96,36 @@ Completed per [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observab
 - [x] Instrumented **Caddy gateway**, **`identity` (Go, 83.7% cov)**, **`smiths` (Rust, 81.04% cov)**, and **`materials` (Swift 6, 84.81% cov)** with typed `observability:` YAML + `OTEL_*` Layer-3 env overrides, OTLP/HTTP Protobuf traces (`/v1/traces`) + structured logs (`/v1/logs`), W3C `traceparent`/`tracestate` propagation across HTTP, internal gRPC (`:9093`), JWKS outbound calls, Transactional Outbox (`outbox_events` columns), and NATS JetStream (`HPUB` headers + `child-of` consumer spans), plus `trace_id`/`span_id` correlation in local JSONL logs (zero OTel imports in `domain/`/`app/`)
 - [x] Verified all 3 Vault-free & LGTM-free `make test-integration` suites sequentially and verified full-stack E2E unified Tempo waterfalls (Gateway → Go → NATS → Rust & Gateway → Swift), correlated Loki OTLP logs, `lgtm_data` restart persistence, and clean no-op default mode (`infra/up.sh --no-build`)
 
-### Slice 7 — Commissions Service (`commissions`) *(Planned)*
-Tracked in [dev/slice-7-commissions-plan.md](slice-7-commissions-plan.md) & [specs/007-commissions-service.md](../specs/007-commissions-service.md):
-- [ ] Freeze Wave 0 contracts (`openapi/commissions-v1.yaml`, `proto/forge/commissions/v1/events.proto`, `bruno/commissions-v1/`)
-- [ ] Implement **`rivendell-forge-commissions`** (Go `:8084`, Hexagonal + `sqlc`/`goose`, YAML + OpenBao `secrets_commissions`, OTel v1.48 + `otelgrpc`) calling `materials` synchronously over internal gRPC (`:9093`) for atomic reserve/consume/release, projecting `FORGE_SMITHS` (`DeliverAll`) into local `smith_projections`, reacting to `FORGE_MATERIALS` expired reservations (`materials_expired`), emitting `FORGE_COMMISSIONS` (with Slice 9 quote hooks), and passing `make coverage` (≥ 80%) + `make test-integration`
-- [ ] Wire `infra/` (OpenBao, Postgres `commissions` schema, Caddy `/v1/commissions*` & `/health/commissions`) and add Staff Commissions views (`/commissions` + live health dot) in `rivendell-forge-web`
+### Slice 7 — Microfrontends Evolution (`rivendell-forge-web`) *(Planned — Next)*
+Tracked in [dev/slice-7-microfrontends-plan.md](slice-7-microfrontends-plan.md):
+- [ ] **Microfrontends (`@module-federation/vite`):** Evolve `rivendell-forge-web` (Staff Console) from a modular SPA into a thin App Shell (Host) + independently deployable domain Remotes (preference: independent polyrepos `rivendell-forge-mf-*`) behind `/mf/<remote>/*` on the existing Caddy `:8080` gateway (`no-cache` on `remoteEntry.js`, `immutable` on hashed assets), with shared single-flight auth, React Query cache, Twilight Forge tokens, `<RemoteErrorBoundary>` isolation, and standalone per-remote `make coverage` — extracting the 3 existing domains (`identity`, `smiths`, `materials`) now so all subsequent domain UIs (`commissions`, `treasury`, `procurement`, `lorekeeper`) are built natively as remotes from day one
 
-### Slice 8 — Patron Self-Registration & Customer Portal (`rivendell-forge-portal`)
+### Slice 8 — Commissions Service (`commissions`) *(Planned)*
+Tracked in [dev/slice-8-commissions-plan.md](slice-8-commissions-plan.md) & [specs/008-commissions-service.md](../specs/008-commissions-service.md):
+- [ ] Freeze Wave 0 contracts (`openapi/commissions-v1.yaml`, `proto/forge/commissions/v1/events.proto`, `bruno/commissions-v1/`)
+- [ ] Implement **`rivendell-forge-commissions`** (Go `:8084`, Hexagonal + `sqlc`/`goose`, YAML + OpenBao `secrets_commissions`, OTel v1.48 + `otelgrpc`) calling `materials` synchronously over internal gRPC (`:9093`) for atomic reserve/consume/release, projecting `FORGE_SMITHS` (`DeliverAll`) into local `smith_projections`, reacting to `FORGE_MATERIALS` expired reservations (`materials_expired`), emitting `FORGE_COMMISSIONS` (with Slice 10 quote hooks), and passing `make coverage` (≥ 80%) + `make test-integration`
+- [ ] Wire `infra/` (OpenBao, Postgres `commissions` schema, Caddy `/v1/commissions*`, `/health/commissions`, and `/mf/*`) and build Staff Commissions views (`/commissions`) natively as an MFE remote plugged into `rivendell-forge-web` App Shell (+ live health dot)
+
+### Slice 9 — Patron Self-Registration & Customer Portal (`rivendell-forge-portal`)
 - [ ] Add public **`POST /v1/auth/register`** endpoint to `rivendell-forge-identity` (strictly assigning the `patron` role only, Argon2id password hashing, issuing Access + Refresh tokens, emitting `IdentityCreated`) and update `openapi/identity-v1.yaml` + `specs/001-identity-service.md`
 - [ ] Create dedicated customer-facing polyrepo **`rivendell-forge-portal`** (decoupled from internal Staff Console `rivendell-forge-web`), routed through the `:8080` edge gateway, enabling patrons to self-register, sign in, submit commissions, and track order progress
 
-### Slice 9 — Treasury / Billing Service (`treasury`)
-- [ ] Add **Treasury / Billing** domain service (Go, Rust, or Swift) to collect money for commissions: pricing/invoices, deposits & final payments, refunds/voids, payment ledger, NATS integration with `commissions` (e.g. `CommissionQuoted` → `PaymentCollected` / `DepositPaid`), billing views in `rivendell-forge-web`, and patron invoice payment in `rivendell-forge-portal`
+### Slice 10 — Treasury / Billing Service (`treasury`)
+- [ ] Add **Treasury / Billing** domain service (Go, Rust, or Swift) to collect money for commissions: pricing/invoices, deposits & final payments, refunds/voids, payment ledger, NATS integration with `commissions` (e.g. `CommissionQuoted` → `PaymentCollected` / `DepositPaid`), billing views built natively as an MFE remote in the Staff Console, and patron invoice payment in `rivendell-forge-portal`
 
-### Slice 10 — Native Android App (`rivendell-forge-android`)
-- [ ] Create dedicated native Android polyrepo **`rivendell-forge-android`** (Kotlin + Jetpack Compose + Material 3 styled with the **Dark Elven Twilight Forge** palette + OpenAPI-aligned HTTP client with Keystore-backed refresh-token rotation against the `:8080` gateway)
+### Slice 11 — Edge Gateway Evolution & First-Layer JWT AuthN *(Planned)*
+Tracked in [dev/slice-11-edge-gateway-plan.md](slice-11-edge-gateway-plan.md):
+- [ ] **Edge Gateway Upgrade & First-Layer JWT AuthN (`Envoy` vs. `xcaddy` vs. `Traefik` vs. Custom Go — TBD at 11.0):** Upgrade the single-origin `:8080` gateway ahead of mobile clients with first-layer Ed25519 JWT authentication (whitelisting public `/health/*`, `/.well-known/jwks.json`, `/v1/auth/{register,login,refresh,logout}`, `/mf/*`, and static UI assets), rate limiting on public auth endpoints, uniform `{code, message, request_id}` edge errors, opt-in OTel tracing parity (ADR 0012), and Slice 7 `/mf/*` caching rules
+- [ ] *(Optional Slice 11 candidate)* Second backend refactoring & coverage sweep across Slices 8–10 services (`commissions`, `treasury`)
+
+### Slice 12 — Native Android App (`rivendell-forge-android`)
+- [ ] Create dedicated native Android polyrepo **`rivendell-forge-android`** (Kotlin + Jetpack Compose + Material 3 styled with the **Dark Elven Twilight Forge** palette + OpenAPI-aligned HTTP client with Keystore-backed refresh-token rotation against the upgraded Slice 11 `:8080` edge gateway)
 - [ ] Implement a **role-aware** mobile experience gated by JWT `roles`: **Patrons** can self-register, submit/track commissions, and pay deposits/invoices; **Smiths** can toggle availability, view assigned commissions, and check Materials Vault stock levels (plus unit & Compose UI tests)
 
-### Slice 11 — Procurement / Suppliers Service (`procurement`)
-- [ ] Add **Procurement** domain service (Go, Rust, or Swift) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders in `rivendell-forge-web`
+### Slice 13 — Procurement / Suppliers Service (`procurement`)
+- [ ] Add **Procurement** domain service (Go, Rust, or Swift) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders natively via the Inventory/Procurement MFE remote
 
-### Slice 12 — Refactoring Round 2: Edge Gateway Evolution & Microfrontends *(Planned)*
-Tracked in [dev/slice-12-microfrontends-plan.md](slice-12-microfrontends-plan.md):
-- [ ] **Edge Gateway Upgrade & First-Layer JWT AuthN (`Envoy` vs. `xcaddy` vs. `Traefik` vs. Custom Go — TBD at 12.0):** Upgrade the single-origin `:8080` gateway with first-layer JWT authentication (whitelisting public `/v1/auth/register` alongside login/refresh/logout), rate limiting, caching headers for `/mf/*`, and observability/dashboard features (detailed in [dev/slice-12-microfrontends-plan.md](slice-12-microfrontends-plan.md))
-- [ ] **Microfrontends (`@module-federation/vite`):** Evolve `rivendell-forge-web` (Staff Console) from a modular SPA into a thin App Shell (Host) + independently deployable domain Remotes (preference: independent polyrepos `rivendell-forge-mf-*`) behind `/mf/<remote>/*` alongside `rivendell-forge-portal`, with shared single-flight auth, React Query cache, Twilight Forge tokens, `<RemoteErrorBoundary>` isolation, and standalone per-remote `make coverage`
-- [ ] *(Optional Slice 12 candidate)* Second backend refactoring & coverage sweep across Slices 7–11 services (`commissions`, `treasury`, `procurement`)
-
-### Slice 13 — AI Inside the Forge (`lorekeeper`)
+### Slice 14 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ---
@@ -143,10 +146,10 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
 ### Local Contract Mocking & Lightweight Dev Loops *(Logged 2026-12-19 — Future Work)*
 - **Goal:** Avoid building and running all polyglot services during focused single-service or frontend development without introducing mock drift (detailed comparison in [dev/local-mocking-options.md](local-mocking-options.md)).
 - **Candidate options:**
-  - **Frontend-only dev (Slice 8 `portal` / Slice 12 MFEs):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
-  - **Single-service backend dev (starting Slice 7 `commissions` → `materials` gRPC `:9093`):** Opt-in `compose.yml` `--profile mock` using **GripMock** (Go, ~15–30 MB, `.proto` + YAML/JSON stubs) + **Prism** (OpenAPI REST mocks + validation proxy), keeping lightweight real `identity` (Go) for Ed25519 JWT/JWKS.
+  - **Frontend-only dev (Slice 7 MFEs / Slice 9 `portal`):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
+  - **Single-service backend dev (starting Slice 8 `commissions` → `materials` gRPC `:9093`):** Opt-in `compose.yml` `--profile mock` using **GripMock** (Go, ~15–30 MB, `.proto` + YAML/JSON stubs) + **Prism** (OpenAPI REST mocks + validation proxy), keeping lightweight real `identity` (Go) for Ed25519 JWT/JWKS.
   - **All-in-one CNCF hub alternative:** **Microcks** (`quay.io/microcks/microcks-uber:latest-native`, ~100–200 MB vs ~400 MB–1 GB JVM) for unified OpenAPI + gRPC (+ optional AsyncAPI/NATS) mocking and contract conformance testing.
-- **Deferred trigger:** Revisit when Slice 7 (`commissions`) introduces cross-service gRPC calls or when heavy UI/MFE iteration begins in Slices 8/12.
+- **Deferred trigger:** Revisit during heavy UI/MFE iteration in Slices 7/9 or when Slice 8 (`commissions`) introduces cross-service gRPC calls.
 
 ### GitHub Projects Board & Issue-Driven Planning via MCP *(Logged 2026-12-20 — Future Work)*
 - **Goal:** Complement or replace repo-local `dev/*.md` tracking with a cross-repo **GitHub Projects v2** board (epics, sub-issues, status columns, and slice iterations across `rivendell-forge-*`).

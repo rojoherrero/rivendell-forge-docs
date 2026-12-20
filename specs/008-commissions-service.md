@@ -1,4 +1,4 @@
-# Slice 7 Spec — Commissions Service (`rivendell-forge-commissions`, Go)
+# Slice 8 Spec — Commissions Service (`rivendell-forge-commissions`, Go)
 
 > **Status:** Planned *(Architecture locked 2026-12-20; contracts & implementation pending Wave 0–3)*  
 > **Depends on:** [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md).
@@ -13,9 +13,9 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
 
 ## 2. Non-Goals
 
-- Patron self-registration and the dedicated customer portal (`rivendell-forge-portal`, Slice 8).
-- Invoice collection, payment processing, and refunds (`treasury`, Slice 9 — Slice 7 includes optional `quoted_amount`/`quoted_currency` fields and `CommissionQuoted` events as clean hooks).
-- Modifying `rivendell-forge-smiths` (bi-directional availability auto-toggling is out of scope for Slice 7).
+- Patron self-registration and the dedicated customer portal (`rivendell-forge-portal`, Slice 9).
+- Invoice collection, payment processing, and refunds (`treasury`, Slice 10 — Slice 8 includes optional `quoted_amount`/`quoted_currency` fields and `CommissionQuoted` events as clean hooks).
+- Modifying `rivendell-forge-smiths` (bi-directional availability auto-toggling is out of scope for Slice 8).
 - Local contract mocking infrastructure (`--profile mock`, kept in Icebox).
 
 ---
@@ -26,7 +26,7 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
   - `id` (`UUID`, PK), `patron_id` (`UUID`, NOT NULL), `title` (`TEXT`), `description` (`TEXT`), `item_category` (`blades` | `armor` | `mithril_work` | `runesmithing` | `jewelry` | `archery_fletching` | `restoration`), `priority` (`standard` | `urgent` | `royal`), `status` (`submitted` | `approved` | `materials_expired` | `in_progress` | `completed` | `cancelled`).
   - `assigned_smith_id` (`UUID`, nullable).
   - `reservation_id` (`UUID`, nullable), `reservation_key` (`TEXT`, NOT NULL DEFAULT `''`), `reservation_attempt` (`INT`, NOT NULL DEFAULT `0`), `reservation_status` (`none` | `reserved` | `consumed` | `released` | `expired`), `reservation_expires_at` (`TIMESTAMPTZ`, nullable).
-  - Quote hooks (Slice 9 ready): `quoted_amount` (`BIGINT`, nullable, `>= 0`), `quoted_currency` (`TEXT`, NOT NULL DEFAULT `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable).
+  - Quote hooks (Slice 10 ready): `quoted_amount` (`BIGINT`, nullable, `>= 0`), `quoted_currency` (`TEXT`, NOT NULL DEFAULT `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable).
   - Audit timestamps & notes: `approved_by` (`UUID`, nullable), `approved_at`, `started_at`, `completed_at`, `cancelled_at`, `cancellation_reason`, `completion_notes`, `created_by` (`UUID`), `created_at`, `updated_at`.
 - **`commission_materials`:**
   - `commission_id` (`UUID`, FK → `commissions.id` ON DELETE CASCADE), `material_id` (`UUID`), `quantity` (`BIGINT > 0`), PK `(commission_id, material_id)`.
@@ -103,7 +103,7 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
 - [ ] `proto/forge/commissions/v1/events.proto` passes `buf lint` and `openapi/commissions-v1.yaml` + `bruno/commissions-v1/` are frozen in `rivendell-forge-docs`.
 - [ ] `rivendell-forge-commissions` passes `make vet`, `make test` (`-race`), `make coverage` (≥ 80% statements, all non-test/non-generated Go files ≤ 350 LOC, zero infra/OTel imports in `domain/`/`app/`), Vault-free & LGTM-free `make test-integration`, and minimal non-root OCI `make build-image`.
 - [ ] `rivendell-forge-docs/infra/` wires OpenBao (`secrets_commissions`), Postgres (`commissions` schema/user), Caddy (`/v1/commissions*`, `/health/commissions`), and Compose cleanly (`compose.yml` + `compose.test.yml`).
-- [ ] `rivendell-forge-web` adds `/commissions` staff workflow views + live **Commissions (Go)** health dot via OpenAPI codegen (`make gen-api`, `make typecheck`, `make lint`, `make test`, `make coverage` ≥ 80%).
+- [ ] Staff Commissions UI (`/commissions` workflow views) is implemented directly as a Microfrontend remote (following the Slice 7 MFE blueprint) wired into `rivendell-forge-web` App Shell + live **Commissions (Go)** health dot via OpenAPI codegen (`make gen-api`, `make typecheck`, `make lint`, `make test`, `make coverage` ≥ 80%).
 - [ ] Full-stack E2E (`infra/up.sh --observability`) verifies:
   - Unified Grafana Tempo trace spanning `rivendell-forge-gateway` → `rivendell-forge-commissions` (HTTP + `otelgrpc` client) → `rivendell-forge-materials` (`GRPCTracingInterceptor` `:9093` + outbox) → NATS.
   - `FORGE_SMITHS` automatic `smith_projections` hydration, full `submit → approve (Reserve) → assign → start (Consume) → complete` flow, `cancel (Release)` flow, and TTL expiry (`materials_expired → re-approve v2`) flow.
