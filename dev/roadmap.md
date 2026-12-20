@@ -147,3 +147,11 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
   - **Single-service backend dev (starting Slice 7 `commissions` → `materials` gRPC `:9093`):** Opt-in `compose.yml` `--profile mock` using **GripMock** (Go, ~15–30 MB, `.proto` + YAML/JSON stubs) + **Prism** (OpenAPI REST mocks + validation proxy), keeping lightweight real `identity` (Go) for Ed25519 JWT/JWKS.
   - **All-in-one CNCF hub alternative:** **Microcks** (`quay.io/microcks/microcks-uber:latest-native`, ~100–200 MB vs ~400 MB–1 GB JVM) for unified OpenAPI + gRPC (+ optional AsyncAPI/NATS) mocking and contract conformance testing.
 - **Deferred trigger:** Revisit when Slice 7 (`commissions`) introduces cross-service gRPC calls or when heavy UI/MFE iteration begins in Slices 8/12.
+
+### GitHub Projects Board & Issue-Driven Planning via MCP *(Logged 2026-12-20 — Future Work)*
+- **Goal:** Complement or replace repo-local `dev/*.md` tracking with a cross-repo **GitHub Projects v2** board (epics, sub-issues, status columns, and slice iterations across `rivendell-forge-*`).
+- **Current MCP capability:** The loaded `github` MCP server already supports GitHub Issues & Sub-issues (`issue_write`, `sub_issue_write`, `list_issues`, `search_issues`), but does **not** currently expose Projects v2 (`projects_*`) tools.
+- **Candidate approaches when pursued:**
+  - **Option A — Enable `projects` toolset on `github-mcp-server`:** Set `GITHUB_TOOLSETS=default,projects` (or `--toolsets=default,projects`) in the MCP server config and grant the PAT `project` scope *(note: user-owned personal Projects v2 require a classic PAT with `project` scope; fine-grained PATs currently only cover org-owned projects)* for full direct board/status/field automation.
+  - **Option B — Zero-MCP-change Issues + Auto-Add:** Create a GitHub Project in the web UI with **Workflows → Auto-add to project** enabled for `rivendell-forge-*` repos, and drive parent Slice Epics + Sub-issues through the existing `issue_write` / `sub_issue_write` MCP tools.
+- **Hybrid convention to decide:** Keep architectural truth (`docs/adr/`, `specs/`, `proto/`, `openapi/`) in Git, and use GitHub Projects / Issues for live task tracking, wave checklists, and cross-repo progress.
