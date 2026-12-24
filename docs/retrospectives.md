@@ -171,3 +171,26 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 ### Adjustments for Slice 7 (`commissions`)
 - Bootstrap every new backend service with the combined Slice 5 (YAML + OpenBao `*_FILE`) and Slice 6 (`observability:` + `OTEL_*` + outbox `traceparent`/`tracestate` + OTLP/HTTP traces & logs) template from day one.
 - Exercise `rivendell-forge-materials`'s `GRPCTracingInterceptor` (`:9093`) live end-to-end when `commissions` introduces the first cross-service internal gRPC call (`ReserveMaterial`).
+
+
+---
+
+## Slice 7 — Microfrontends Evolution & WASM-Ready Shell Bridge (2026-12-24)
+
+### Quantitative Outcomes Across Frontend Polyrepos
+
+| Repo | Role | Static Runtime | OCI Image / RAM | Unit Tests | Line Coverage | Max Source File |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| `rivendell-forge-web` | Host App Shell (`forge_shell/*` + WASM bridge) | `static-web-server:3.0.0-beta.6` (rootless) | **9.84 MB** / ~9.9 MB | **22/22** | **95.83%** | **258 LOC** |
+| `rivendell-forge-mf-inventory` | Inventory Remote (`mf_inventory`, `/mf/inventory/*`) | `static-web-server:3.0.0-beta.6` (rootless) | **9.84 MB** / ~9.9 MB | **5/5** | **97.57%** | **262 LOC** |
+| `rivendell-forge-mf-workforce` | Workforce Remote (`mf_workforce`, `/mf/workforce/*`) | `static-web-server:3.0.0-beta.6` (rootless) | **9.88 MB** / ~9.9 MB | **11/11** | **96.18%** | **337 LOC** |
+
+### What Worked Really Well
+- **Dual-capable Host (`forge_shell/*` + `ForgeShellBridge`):** Keeping ergonomic React Module Federation (`@module-federation/vite` with shared React/Router/TanStack Query singletons) for React remotes while shipping `<ImperativeRemoteMount>` + zero-React `authorizedFetch` (sharing the exact same single-flight `401` refresh lock) lets Slice 8+ remotes (e.g., `mf-commerce`) be written natively in **Rust + WebAssembly** (Leptos/Yew) with zero Host rewrite.
+- **Rootless Rust `static-web-server:3.0.0-beta.6`:** Replacing `caddy:2-alpine` (~47 MB) inside internal frontend containers cut every frontend OCI image to **~9.8 MB** (~5× smaller) and ~9.9 MB RAM while gaining native `sws.toml` glob `Cache-Control`, gzip/brotli/zstd, `application/wasm` MIME, and built-in `/livez`/`/readyz` — keeping Caddy strictly on the `:8080` Edge Gateway.
+- **Self-contained polyrepo contract sync (`make gen-contracts`):** Copying `contracts/mfe/{forge-shell-v1.d.ts,twilight-forge-theme.css}` into committed `src/contracts/` mirrored `buf generate` / `make gen-api` and kept all 3 `Containerfile`s 100% self-contained.
+
+### Pitfalls & Learnings
+- **`bundleAllCSS: true` + standalone dev CSS in `@module-federation/vite`:** Leaving `bundleAllCSS` unset skips remote CSS injection completely, whereas `bundleAllCSS: true` bundles *every* CSS asset referenced by `index.html` into each exposed module. Guarding `src/dev/standalone.css` behind `if (import.meta.env.MODE === "standalone") void import("./standalone.css")` tree-shakes standalone Preflight CSS out of production builds so remotes inject only a single Preflight-free Tailwind v4 utility chunk.
+- **SWS v3 `page-fallback` applies to `GET` (not `HEAD`):** Probing SPA routes with `curl -sI` (`HEAD`) returns `404`, while `GET` with `Accept: text/html` serves `/public/index.html` (`200 OK`, `no-cache`) and missing non-HTML assets still return real `404`.
+- **Verifying shared Host singleton chunks:** Inspecting Host `index.html` vs. `/remoteEntry.js` confirmed Rollup emitted identical hashed ESM URLs for `auth`, `toast`, `api`, `ui`, and `bridge`, guaranteeing one browser module instance for `AuthContext` and `accessTokenMemory`.

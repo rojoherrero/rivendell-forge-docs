@@ -49,7 +49,15 @@
 		reverse_proxy materials:8083
 	}
 
+	handle_path /mf/inventory/* {
+		reverse_proxy mf-inventory:8080
+	}
+
+	handle_path /mf/workforce/* {
+		reverse_proxy mf-workforce:8080
+	}
+
 	handle {
-		reverse_proxy web:80
+		reverse_proxy web:8080
 	}
 }

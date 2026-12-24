@@ -18,6 +18,7 @@ This directory records key architectural decisions made for the Forge of Rivende
 | [0010](0010-swift-service-stack-and-testing.md) | Swift Service Baseline Stack and Testing Strategy | Accepted |
 | [0011](0011-config-and-secrets-vault.md) | Externalized YAML Configuration and OpenBao Secrets Vault | Accepted |
 | [0012](0012-opentelemetry-and-distributed-observability.md) | OpenTelemetry and Distributed Observability | Accepted |
+| [0013](0013-microfrontends-architecture.md) | Microfrontends Architecture for the Staff Console | Accepted |
 
 ## Status Lifecycle
 

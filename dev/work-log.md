@@ -71,3 +71,24 @@
   - **Loki:** Correlated OTLP logs from all 3 backend services matching both `trace_id`s, plus matching `trace_id`/`span_id` in `infra/logs/{identity,smiths,materials}-2026-12-20.log`.
   - **Persistence:** Restarted via `./up.sh --observability --no-build` and confirmed traces and logs persisted in `lgtm_data`.
 - Verified default no-op mode (`./up.sh --no-build`): `otel-lgtm` not running (`:3000` unreachable), all healthchecks & gateway smoke requests green, JSONL logs omit `trace_id`/`span_id`, and zero OTLP errors in gateway or service logs.
+
+
+---
+
+## 2026-12-24 — Slice 7 Complete (7.0–7.4): Microfrontends Evolution, Dual React/WASM Bridge & SWS v3 Runtime
+
+### Summary of Changes
+- **Architecture, Spec & Versioned MFE Contracts (`docs/adr/`, `specs/`, `contracts/mfe/`):**
+  - Authored and accepted `docs/adr/0013-microfrontends-architecture.md` (amending ADR 0009) and authored/implemented `specs/007-microfrontends.md`.
+  - Published `contracts/mfe/{README.md,forge-shell-v1.d.ts,twilight-forge-theme.css}` defining both React federated SDK modules (`forge_shell/{auth,toast,api,ui}`) and the zero-React imperative WASM bridge (`forge_shell/bridge`: `ForgeShellBridge` + `mount(container, bridge) => unmount`) for Slice 8+ Rust+WASM remotes.
+- **Gateway & Compose (`infra/`):**
+  - Added `/mf/inventory/*` → `mf-inventory:8080`, `/mf/workforce/*` → `mf-workforce:8080`, and default `/*` → `web:8080` in `infra/caddy/Caddyfile` (keeping Caddy as the `:8080` Edge Gateway).
+  - Added `mf-inventory` and `mf-workforce` services to `infra/compose.yml` alongside `web`, all packaged on rootless Rust `joseluisq/static-web-server:3.0.0-beta.6` (`sws.toml`, `USER 65532:65532`, ~9.8 MB OCI images, ~9.9 MB RAM each).
+- **Polyrepo Frontend Split:**
+  - `rivendell-forge-web` (Host App Shell): **22/22** tests, **95.83%** line coverage, max file **258 LOC**, `9.84 MB` image.
+  - `rivendell-forge-mf-inventory` (`mf_inventory`): **5/5** tests, **97.57%** line coverage, max file **262 LOC**, `9.84 MB` image.
+  - `rivendell-forge-mf-workforce` (`mf_workforce`): **11/11** tests, **96.18%** line coverage, max file **337 LOC**, `9.88 MB` image.
+
+### Verification
+- Verified all 3 frontend repos pass `make gen-api`, `make gen-contracts`, `make typecheck`, `make lint`, `make coverage` (≥ 95%), `make build`, and `make build-image`.
+- Verified live full-stack E2E via `./infra/up.sh`: identical shared ESM chunk hashes between Host `index.html` and `/remoteEntry.js`, `Cache-Control: no-cache` on entrypoints and SPA routes, `Cache-Control: public, max-age=31536000, immutable` on hashed JS/CSS, single Preflight-free remote CSS bundle (`standalone.css` tree-shaken out), real `404` on missing remote chunks, `/readyz` OK on all 3 SWS v3 containers, and failure isolation (`podman stop rivendell-forge_mf-inventory_1` → `502` on `/mf/inventory/*` while `/` and `/mf/workforce/*` stay `200`; `podman start` recovers `/mf/inventory/*` immediately with zero Host rebuild).

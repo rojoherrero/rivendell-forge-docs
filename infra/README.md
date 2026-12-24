@@ -1,6 +1,6 @@
 # Local Infrastructure (`infra/`)
 
-Shared Podman Compose setup for running **OpenBao** (`quay.io/openbao/openbao:2`), **PostgreSQL** (`postgres:17-alpine`), **NATS JetStream** (`nats:2-scratch`), the microservices (`identity`, `smiths`, `materials`), **Forge Web UI** (`web`), and the single-origin **Caddy Gateway** (`http://localhost:8080`).
+Shared Podman Compose setup for running **OpenBao** (`quay.io/openbao/openbao:2`), **PostgreSQL** (`postgres:17-alpine`), **NATS JetStream** (`nats:2-scratch`), the microservices (`identity`, `smiths`, `materials`), the Microfrontend Staff Console (**`web`** Host App Shell + **`mf-inventory`** + **`mf-workforce`** remotes on rootless Rust `joseluisq/static-web-server:3.0.0-beta.6`, `:8080`, ~9.8 MB each), and the single-origin **Caddy Edge Gateway** (`http://localhost:8080`).
 
 ## Quickstart
 

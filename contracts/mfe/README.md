@@ -1,0 +1,14 @@
+# Microfrontend Contracts (`contracts/mfe/`)
+
+Canonical frontend contracts shared between the Staff Console Host (`rivendell-forge-web`) and independent Microfrontend Remotes (`rivendell-forge-mf-*`), per [ADR 0013](../../docs/adr/0013-microfrontends-architecture.md) and [Spec 007](../../specs/007-microfrontends.md).
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| [`forge-shell-v1.d.ts`](forge-shell-v1.d.ts) | Versioned TypeScript module declarations for Host-exposed `forge_shell/{auth,toast,api,ui}` federated modules |
+| [`twilight-forge-theme.css`](twilight-forge-theme.css) | Dark Elven Twilight Forge Tailwind CSS v4 `@theme` design tokens shared across Host and all Remotes |
+
+## Syncing Into Frontend Repos
+
+Mirroring `buf generate` (Protobuf) and `make gen-api` (OpenAPI), each frontend repository runs `make gen-contracts` to copy these files into its committed `src/contracts/` directory so `Containerfile` builds stay 100% self-contained with zero parent-directory context.

@@ -1,0 +1,33 @@
+/*
+ * Canonical Dark Elven Twilight Forge Design Tokens (Tailwind CSS v4).
+ *
+ * Source of truth: rivendell-forge-docs/contracts/mfe/twilight-forge-theme.css
+ * Synced into frontend repos via `make gen-contracts` -> src/contracts/twilight-forge-theme.css.
+ */
+@theme {
+  --color-forge-void: #080c14;
+  --color-forge-obsidian: #0f1623;
+  --color-forge-slate: #162032;
+  --color-forge-elevated: #1c2940;
+  --color-forge-border: #263651;
+
+  --color-mithril-50: #f4f7fb;
+  --color-mithril-100: #e2e8f0;
+  --color-mithril-300: #9fb0c7;
+  --color-mithril-500: #64748b;
+
+  --color-ember-300: #fcd37b;
+  --color-ember-400: #f0b443;
+  --color-ember-500: #d99522;
+  --color-ember-600: #b27412;
+
+  --color-lorien-400: #34d399;
+  --color-lorien-500: #10b981;
+
+  --color-crimson-400: #f87171;
+  --color-crimson-500: #ef4444;
+
+  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}

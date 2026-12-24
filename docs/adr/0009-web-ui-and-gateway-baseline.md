@@ -1,6 +1,6 @@
 # ADR 0009: Web UI and Single-Origin Gateway Baseline
 
-- **Status:** Accepted
+- **Status:** Accepted *(Web UI section amended in Slice 7 by [ADR 0013](0013-microfrontends-architecture.md) for Microfrontends evolution)*
 - **Date:** 2026-12-13
 
 ## Context

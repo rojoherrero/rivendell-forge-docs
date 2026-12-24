@@ -269,6 +269,34 @@ services:
         path: ${COMPOSE_PROJECT_DIR}/logs/web.log
         max-size: 10mb
 
+  mf-inventory:
+    build:
+      context: ../../rivendell-forge-mf-inventory
+      dockerfile: Containerfile
+      network: host
+    restart: unless-stopped
+    networks:
+      - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/mf-inventory.log
+        max-size: 10mb
+
+  mf-workforce:
+    build:
+      context: ../../rivendell-forge-mf-workforce
+      dockerfile: Containerfile
+      network: host
+    restart: unless-stopped
+    networks:
+      - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/mf-workforce.log
+        max-size: 10mb
+
   gateway:
     image: docker.io/library/caddy:2-alpine
     restart: unless-stopped
@@ -290,6 +318,10 @@ services:
       materials:
         condition: service_healthy
       web:
+        condition: service_started
+      mf-inventory:
+        condition: service_started
+      mf-workforce:
         condition: service_started
     networks:
       - rivendell_forge
