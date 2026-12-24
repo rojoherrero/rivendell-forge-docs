@@ -34,6 +34,10 @@
 		reverse_proxy materials:8083
 	}
 
+	handle /v1/commissions* {
+		reverse_proxy commissions:8084
+	}
+
 	handle /health/identity {
 		rewrite * /readyz
 		reverse_proxy identity:8081
@@ -47,6 +51,11 @@
 	handle /health/materials {
 		rewrite * /readyz
 		reverse_proxy materials:8083
+	}
+
+	handle /health/commissions {
+		rewrite * /readyz
+		reverse_proxy commissions:8084
 	}
 
 	handle_path /mf/inventory/* {

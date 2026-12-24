@@ -18,7 +18,7 @@ umask 077
 export BAO_ADDR="${BAO_ADDR:-http://openbao:8200}"
 BOOTSTRAP_FILE="/openbao/file/.bootstrap"
 WORK_DIR="/tmp/openbao-init-work"
-SERVICES="postgres identity smiths materials"
+SERVICES="postgres identity smiths materials commissions"
 
 cleanup() {
   rm -rf "$WORK_DIR" /tmp/openbao-agent
@@ -122,15 +122,24 @@ if ! bao kv get secret/forge/postgres >/dev/null 2>&1; then
   random_password > "$WORK_DIR/identity_db_password"
   random_password > "$WORK_DIR/smiths_db_password"
   random_password > "$WORK_DIR/materials_db_password"
+  random_password > "$WORK_DIR/commissions_db_password"
   bao kv put secret/forge/postgres \
     "postgres_password=@${WORK_DIR}/postgres_password" \
     "identity_db_password=@${WORK_DIR}/identity_db_password" \
     "smiths_db_password=@${WORK_DIR}/smiths_db_password" \
-    "materials_db_password=@${WORK_DIR}/materials_db_password" >/dev/null
+    "materials_db_password=@${WORK_DIR}/materials_db_password" \
+    "commissions_db_password=@${WORK_DIR}/commissions_db_password" >/dev/null
 else
   bao kv get -field=identity_db_password secret/forge/postgres | tr -d '\r\n' > "$WORK_DIR/identity_db_password"
   bao kv get -field=smiths_db_password secret/forge/postgres | tr -d '\r\n' > "$WORK_DIR/smiths_db_password"
   bao kv get -field=materials_db_password secret/forge/postgres | tr -d '\r\n' > "$WORK_DIR/materials_db_password"
+  if ! bao kv get -field=commissions_db_password secret/forge/postgres >/dev/null 2>&1; then
+    echo "[openbao-init] Patching PostgreSQL secret with commissions_db_password..."
+    random_password > "$WORK_DIR/commissions_db_password"
+    bao kv patch secret/forge/postgres "commissions_db_password=@${WORK_DIR}/commissions_db_password" >/dev/null
+  else
+    bao kv get -field=commissions_db_password secret/forge/postgres | tr -d '\r\n' > "$WORK_DIR/commissions_db_password"
+  fi
 fi
 
 if ! bao kv get secret/forge/identity >/dev/null 2>&1; then
@@ -155,6 +164,12 @@ if ! bao kv get secret/forge/materials >/dev/null 2>&1; then
     "db_password=@${WORK_DIR}/materials_db_password" >/dev/null
 fi
 
+if ! bao kv get secret/forge/commissions >/dev/null 2>&1; then
+  echo "[openbao-init] Seeding commissions secrets..."
+  bao kv put secret/forge/commissions \
+    "db_password=@${WORK_DIR}/commissions_db_password" >/dev/null
+fi
+
 # Render per-service secrets into isolated tmpfs volumes using one-shot OpenBao Agent
 echo "[openbao-init] Rendering per-service secrets via one-shot OpenBao Agent..."
 for svc in $SERVICES; do
@@ -175,8 +190,9 @@ chown 70:70 \
   /secrets/postgres/postgres_password \
   /secrets/postgres/identity_db_password \
   /secrets/postgres/smiths_db_password \
-  /secrets/postgres/materials_db_password
-chmod 0400 /secrets/postgres/* /secrets/identity/* /secrets/smiths/* /secrets/materials/*
+  /secrets/postgres/materials_db_password \
+  /secrets/postgres/commissions_db_password
+chmod 0400 /secrets/postgres/* /secrets/identity/* /secrets/smiths/* /secrets/materials/* /secrets/commissions/*
 
 unset BAO_TOKEN
 echo "[openbao-init] Vault unsealed and per-service secrets rendered cleanly."

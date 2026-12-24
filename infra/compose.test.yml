@@ -13,6 +13,8 @@ services:
       SMITHS_DB_PASSWORD: ${SMITHS_DB_PASSWORD:-smiths_dev_pass}
       MATERIALS_DB_USER: ${MATERIALS_DB_USER:-materials_user}
       MATERIALS_DB_PASSWORD: ${MATERIALS_DB_PASSWORD:-materials_dev_pass}
+      COMMISSIONS_DB_USER: ${COMMISSIONS_DB_USER:-commissions_user}
+      COMMISSIONS_DB_PASSWORD: ${COMMISSIONS_DB_PASSWORD:-commissions_dev_pass}
     ports:
       - "127.0.0.1:5433:5432"
     tmpfs:

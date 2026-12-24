@@ -75,7 +75,8 @@ if [[ "${RESET}" == "1" ]]; then
     rivendell-forge_secrets_postgres \
     rivendell-forge_secrets_identity \
     rivendell-forge_secrets_smiths \
-    rivendell-forge_secrets_materials >/dev/null 2>&1 || true
+    rivendell-forge_secrets_materials \
+    rivendell-forge_secrets_commissions >/dev/null 2>&1 || true
 fi
 
 PROFILE_ARGS=()

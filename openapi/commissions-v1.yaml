@@ -1,0 +1,792 @@
+openapi: 3.1.0
+info:
+  title: Rivendell Forge — Commissions Service API
+  version: 1.0.0
+  description: >
+    Commission intake, quoting hooks, atomic scarce-material reservation orchestration
+    over internal gRPC (forge.materials.v1.MaterialsService), event-driven smith projection
+    coordination (FORGE_SMITHS), and commission lifecycle tracking for The Forge of Rivendell.
+servers:
+  - url: http://localhost:8084
+    description: Local direct service
+  - url: http://localhost:8080
+    description: Local Caddy Edge Gateway
+
+tags:
+  - name: System
+  - name: Commissions
+  - name: SmithsProjection
+
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      summary: Liveness probe
+      operationId: getHealthz
+      responses:
+        "200":
+          description: Service process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /readyz:
+    get:
+      tags: [System]
+      summary: Readiness probe (Postgres + NATS)
+      operationId: getReadyz
+      responses:
+        "200":
+          description: Service dependencies are reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: One or more dependencies are unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/commissions:
+    post:
+      tags: [Commissions]
+      summary: Submit a new commission (patron, master_smith, or steward)
+      operationId: submitCommission
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitCommissionRequest"
+      responses:
+        "201":
+          description: Commission submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+    get:
+      tags: [Commissions]
+      summary: List commissions (patrons are automatically scoped to own commissions)
+      operationId: listCommissions
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CommissionStatus"
+        - name: assigned_smith_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: patron_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: item_category
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ItemCategory"
+        - name: priority
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Priority"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paginated commissions list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/commissions/smiths:
+    get:
+      tags: [SmithsProjection]
+      summary: List projected smiths from local FORGE_SMITHS read model (staff only)
+      operationId: listProjectedSmiths
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: active
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: availability
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SmithAvailability"
+        - name: specialty
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ItemCategory"
+        - name: rank
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SmithRank"
+      responses:
+        "200":
+          description: Projected smiths available for commission assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectedSmithListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /v1/commissions/{commission_id}:
+    get:
+      tags: [Commissions]
+      summary: "Get commission by ID (staff: any; patron: own only)"
+      operationId: getCommission
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommissionId"
+      responses:
+        "200":
+          description: Commission details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/commissions/{commission_id}/check-materials:
+    post:
+      tags: [Commissions]
+      summary: Check material stock availability via materials gRPC (staff only)
+      operationId: checkCommissionMaterials
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommissionId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckMaterialsRequest"
+      responses:
+        "200":
+          description: Per-material stock availability check result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckMaterialsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/commissions/{commission_id}/approve:
+    post:
+      tags: [Commissions]
+      summary: Approve (or re-reserve expired) commission and reserve required materials via gRPC
+      operationId: approveCommission
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommissionId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveCommissionRequest"
+      responses:
+        "200":
+          description: Commission approved and materials reserved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/commissions/{commission_id}/assign:
+    post:
+      tags: [Commissions]
+      summary: Assign or reassign an active smith from smith_projections (master_smith or steward)
+      operationId: assignSmith
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommissionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignSmithRequest"
+      responses:
+        "200":
+          description: Smith assigned to commission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/commissions/{commission_id}/start:
+    post:
+      tags: [Commissions]
+      summary: Start forging and consume reserved materials via gRPC (assigned smith, master_smith, or steward)
+      operationId: startCommission
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommissionId"
+      responses:
+        "200":
+          description: Commission started and reservation consumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/commissions/{commission_id}/complete:
+    post:
+      tags: [Commissions]
+      summary: Mark commission completed (assigned smith, master_smith, or steward)
+      operationId: completeCommission
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommissionId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteCommissionRequest"
+      responses:
+        "200":
+          description: Commission completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/commissions/{commission_id}/cancel:
+    post:
+      tags: [Commissions]
+      summary: Cancel commission and release reserved materials via gRPC if reserved
+      operationId: cancelCommission
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommissionId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelCommissionRequest"
+      responses:
+        "200":
+          description: Commission cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    CommissionId:
+      name: commission_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Validation or malformed request error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing, invalid, or expired Bearer JWT
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Caller lacks required role or resource ownership
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Invalid state transition, inactive smith, or insufficient material stock
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        request_id:
+          type: string
+
+    CommissionStatus:
+      type: string
+      enum:
+        - submitted
+        - approved
+        - materials_expired
+        - in_progress
+        - completed
+        - cancelled
+
+    ItemCategory:
+      type: string
+      enum:
+        - blades
+        - armor
+        - mithril_work
+        - runesmithing
+        - jewelry
+        - archery_fletching
+        - restoration
+
+    Priority:
+      type: string
+      enum:
+        - standard
+        - urgent
+        - royal
+
+    ReservationStatus:
+      type: string
+      enum:
+        - none
+        - reserved
+        - consumed
+        - released
+        - expired
+
+    SmithRank:
+      type: string
+      enum:
+        - apprentice
+        - journeyman
+        - master
+
+    SmithAvailability:
+      type: string
+      enum:
+        - available
+        - forging
+        - resting
+        - unavailable
+
+    MaterialRequirement:
+      type: object
+      required: [material_id, quantity]
+      properties:
+        material_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          format: int64
+          minimum: 1
+
+    ProjectedSmith:
+      type: object
+      required: [identity_id, display_name, rank, availability, specialties, bio, active, updated_at]
+      properties:
+        identity_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        rank:
+          $ref: "#/components/schemas/SmithRank"
+        availability:
+          $ref: "#/components/schemas/SmithAvailability"
+        specialties:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemCategory"
+        bio:
+          type: string
+        active:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+
+    ProjectedSmithListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectedSmith"
+        total:
+          type: integer
+
+    Commission:
+      type: object
+      required:
+        - id
+        - patron_id
+        - title
+        - description
+        - item_category
+        - priority
+        - status
+        - required_materials
+        - reservation_key
+        - reservation_attempt
+        - reservation_status
+        - quoted_currency
+        - cancellation_reason
+        - completion_notes
+        - created_by
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        patron_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        item_category:
+          $ref: "#/components/schemas/ItemCategory"
+        priority:
+          $ref: "#/components/schemas/Priority"
+        status:
+          $ref: "#/components/schemas/CommissionStatus"
+        required_materials:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaterialRequirement"
+        assigned_smith_id:
+          type: [string, "null"]
+          format: uuid
+        assigned_smith_active:
+          type: [boolean, "null"]
+          description: Projected active flag for assigned_smith_id (null if unassigned; false signals staff reassignment needed)
+        assigned_smith:
+          oneOf:
+            - $ref: "#/components/schemas/ProjectedSmith"
+            - type: "null"
+        reservation_id:
+          type: [string, "null"]
+          format: uuid
+        reservation_key:
+          type: string
+        reservation_attempt:
+          type: integer
+        reservation_status:
+          $ref: "#/components/schemas/ReservationStatus"
+        reservation_expires_at:
+          type: [string, "null"]
+          format: date-time
+        quoted_amount:
+          type: [integer, "null"]
+          format: int64
+          minimum: 0
+        quoted_currency:
+          type: string
+          default: silver_pieces
+        quoted_at:
+          type: [string, "null"]
+          format: date-time
+        approved_by:
+          type: [string, "null"]
+          format: uuid
+        approved_at:
+          type: [string, "null"]
+          format: date-time
+        started_at:
+          type: [string, "null"]
+          format: date-time
+        completed_at:
+          type: [string, "null"]
+          format: date-time
+        cancelled_at:
+          type: [string, "null"]
+          format: date-time
+        cancellation_reason:
+          type: string
+        completion_notes:
+          type: string
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CommissionListResponse:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Commission"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    SubmitCommissionRequest:
+      type: object
+      required: [title, item_category]
+      properties:
+        patron_id:
+          type: string
+          format: uuid
+          description: Optional for staff (master_smith/steward); ignored/forced to caller sub for patron role
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        item_category:
+          $ref: "#/components/schemas/ItemCategory"
+        priority:
+          $ref: "#/components/schemas/Priority"
+          default: standard
+        required_materials:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaterialRequirement"
+
+    CheckMaterialsRequest:
+      type: object
+      properties:
+        required_materials:
+          type: array
+          description: Optional override list; if omitted, uses the commission's stored required_materials
+          items:
+            $ref: "#/components/schemas/MaterialRequirement"
+
+    MaterialAvailabilityItem:
+      type: object
+      required: [material_id, requested_quantity, available_quantity, sufficient, found]
+      properties:
+        material_id:
+          type: string
+          format: uuid
+        requested_quantity:
+          type: integer
+          format: int64
+        available_quantity:
+          type: integer
+          format: int64
+        sufficient:
+          type: boolean
+        found:
+          type: boolean
+
+    CheckMaterialsResponse:
+      type: object
+      required: [all_sufficient, items]
+      properties:
+        all_sufficient:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaterialAvailabilityItem"
+
+    ApproveCommissionRequest:
+      type: object
+      properties:
+        required_materials:
+          type: array
+          description: Optional revised material list; omit to keep current list
+          items:
+            $ref: "#/components/schemas/MaterialRequirement"
+        quoted_amount:
+          type: integer
+          format: int64
+          minimum: 0
+        quoted_currency:
+          type: string
+          maxLength: 32
+          default: silver_pieces
+        reservation_ttl_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+          description: Optional reservation TTL in seconds; defaults to 0 (non-expiring)
+        assigned_smith_id:
+          type: string
+          format: uuid
+
+    AssignSmithRequest:
+      type: object
+      required: [assigned_smith_id]
+      properties:
+        assigned_smith_id:
+          type: string
+          format: uuid
+
+    CompleteCommissionRequest:
+      type: object
+      properties:
+        completion_notes:
+          type: string
+          maxLength: 2000
+
+    CancelCommissionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500

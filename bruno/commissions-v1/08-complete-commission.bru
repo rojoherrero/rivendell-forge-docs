@@ -1,0 +1,28 @@
+meta {
+  name: Complete Commission
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{gatewayBaseUrl}}/v1/commissions/{{commissionId}}/complete
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "completion_notes": "Flame of the West quenched and rune-etched."
+  }
+}
+
+tests {
+  test("completes commission", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.status).to.equal("completed");
+  });
+}

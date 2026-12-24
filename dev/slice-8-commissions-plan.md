@@ -1,6 +1,6 @@
 # Slice 8 — Commissions Service (`rivendell-forge-commissions`) Plan
 
-> **Status:** Draft Plan (2026-12-20) — Repo Cloned & Spec 008 Drafted, Implementation Not Started  
+> **Status:** In Progress — Slice 8.1 Complete (Wave 0 Contracts, Infra & `rivendell-forge-commissions` Go Backend Verified — 2026-12-24); Slice 8.2 (`rivendell-forge-mf-commerce` Go+WASM) Next  
 > **Spec & Per-Repo Plans:** [Spec 008](../specs/008-commissions-service.md), `rivendell-forge-commissions/dev/slice-8-commissions-plan.md`, `rivendell-forge-web/dev/slice-8-commissions-ui-plan.md`  
 > **Depends on:** [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md).
 
@@ -15,7 +15,7 @@
 | **3** | **Smiths Coordination** | **Local read-model projection in `commissions` only** — durable JetStream consumer (`DeliverAll`) on `FORGE_SMITHS` populates `commissions.smith_projections` to validate & surface active smiths, ranks, specialties, and live availability with zero sync HTTP coupling. `rivendell-forge-smiths` remains untouched in Slice 8. |
 | **4** | **Expired Reservations** | **Consume `FORGE_MATERIALS` (`forge.materials.v1.released` with `expired == true`)** — transitions affected `approved` commissions to `materials_expired` so staff can cleanly re-reserve or cancel. |
 | **5** | **Treasury / Quote Hooks** | **Include optional pricing/quote fields now** (`quoted_amount`, `quoted_currency`, `quoted_at`, plus `CommissionQuoted` event) so Slice 10 (`treasury`) plugs in with zero schema churn. |
-| **6** | **Staff UI (MFE-Native)** | **Build Staff `/commissions` views directly as a Microfrontend remote** (following the Slice 7 MFE blueprint) via OpenAPI TypeScript codegen (`openapi/commissions-v1.yaml`), role-aware drawers/modals, and material/smith pickers — plus thin route/nav & live health dot wiring in `rivendell-forge-web` App Shell. |
+| **6** | **Staff UI (MFE-Native, Slice 8.2)** | **Build Staff `/commissions` views directly as a Go + WebAssembly Microfrontend remote** (`rivendell-forge-mf-commerce`) via Slice 7's `<ImperativeRemoteMount>` + `ForgeShellBridge` + SWS v3 `.wasm` MIME/caching — plus thin route/nav & live health dot wiring in `rivendell-forge-web` App Shell. |
 | **7** | **Local Mocking** | **Deferred** (not in Slice 8; keep unit fakes + real ephemeral `compose.test.yml` + full Compose E2E). |
 | **8** | **Day-One Platform Parity** | Built from day one with Slice 4 SOLID/SRP (≤ 350 LOC ceiling, ≥ 80% coverage), Slice 5 YAML + OpenBao `*_FILE` secrets, and Slice 6 OTel OTLP/HTTP traces & logs + JSONL `trace_id`/`span_id` correlation. |
 
@@ -293,8 +293,9 @@ flowchart TD
 
 ---
 
-## 10. Minor Details to Confirm Before Wave 0
+## 10. Locked Decisions (Confirmed Before Wave 0)
 
-1. **GitHub repository creation:** *(Done — `rojoherrero/rivendell-forge-commissions` created with SHA-256 object format and cloned locally with initial `AGENTS.md`, `README.md`, `dev/slice-8-commissions-plan.md`, and `dev/work-log.md`.)*
-2. **Deactivated assigned smith behavior:** When `SmithDeactivated` arrives from `FORGE_SMITHS` for a smith assigned to an unstarted (`submitted`/`approved`) commission, should `commissions` **keep `assigned_smith_id` with an `assigned_smith_active = false` warning badge** in the UI (so `master_smith` sees who was assigned and reassigns intentionally), or **automatically unassign (`assigned_smith_id = NULL`)**?
-3. **Default reservation TTL:** Should `POST /v1/commissions/{id}/approve` default `reservation_ttl_seconds` to **`0` (non-expiring)** unless staff enters a TTL (e.g., `3600` or `30` for testing expiry), or set a non-zero default (e.g., `86400` = 24h)?
+1. **GitHub repository creation:** *(Done — `rojoherrero/rivendell-forge-commissions` created with SHA-256 object format; Slice 8.1 implemented and verified.)*
+2. **Deactivated assigned smith behavior (`A1` — Locked):** Keep `assigned_smith_id` with `assigned_smith_active = false` warning flag on the commission DTO; `/start` blocks with `409 Conflict` until reassigned to an active smith.
+3. **Default reservation TTL (`A2` — Locked):** `POST /v1/commissions/{id}/approve` defaults `reservation_ttl_seconds` to **`0` (non-expiring)** unless staff passes an explicit TTL.
+4. **Slice 8.2 Frontend Stack (`A3` — Locked):** `rivendell-forge-mf-commerce` will be built in **Go + WebAssembly** on top of Slice 7's language-agnostic `<ImperativeRemoteMount>` + `ForgeShellBridge`.

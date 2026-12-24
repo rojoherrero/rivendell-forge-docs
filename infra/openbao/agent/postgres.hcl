@@ -43,3 +43,9 @@ template {
   destination = "/secrets/postgres/materials_db_password"
   perms       = "0400"
 }
+
+template {
+  contents    = "{{ with secret \"secret/data/forge/postgres\" }}{{ .Data.data.commissions_db_password }}{{ end }}"
+  destination = "/secrets/postgres/commissions_db_password"
+  perms       = "0400"
+}

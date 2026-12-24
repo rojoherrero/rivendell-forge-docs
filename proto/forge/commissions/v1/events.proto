@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package forge.commissions.v1;
+
+import "forge/common/v1/envelope.proto";
+import "google/protobuf/timestamp.proto";
+
+// Craft category matching forge.smiths.v1.Specialty for skill-based assignment.
+enum ItemCategory {
+  ITEM_CATEGORY_UNSPECIFIED = 0;
+  ITEM_CATEGORY_BLADES = 1;
+  ITEM_CATEGORY_ARMOR = 2;
+  ITEM_CATEGORY_MITHRIL_WORK = 3;
+  ITEM_CATEGORY_RUNESMITHING = 4;
+  ITEM_CATEGORY_JEWELRY = 5;
+  ITEM_CATEGORY_ARCHERY_FLETCHING = 6;
+  ITEM_CATEGORY_RESTORATION = 7;
+}
+
+// Urgency tier for a forge commission.
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_STANDARD = 1;
+  PRIORITY_URGENT = 2;
+  PRIORITY_ROYAL = 3;
+}
+
+// Material requirement line item attached to a commission event.
+message CommissionMaterial {
+  string material_id = 1;
+  int64 quantity = 2;
+}
+
+// Published to subject: forge.commissions.v1.submitted
+message CommissionSubmitted {
+  forge.common.v1.EventMetadata metadata = 1;
+  string commission_id = 2;
+  string patron_id = 3;
+  string title = 4;
+  ItemCategory item_category = 5;
+  Priority priority = 6;
+  repeated CommissionMaterial required_materials = 7;
+}
+
+// Published to subject: forge.commissions.v1.quoted
+message CommissionQuoted {
+  forge.common.v1.EventMetadata metadata = 1;
+  string commission_id = 2;
+  string patron_id = 3;
+  int64 quoted_amount = 4;
+  string quoted_currency = 5;
+  google.protobuf.Timestamp quoted_at = 6;
+}
+
+// Published to subject: forge.commissions.v1.approved
+message CommissionApproved {
+  forge.common.v1.EventMetadata metadata = 1;
+  string commission_id = 2;
+  string patron_id = 3;
+  string approved_by = 4;
+  string assigned_smith_id = 5;
+  string reservation_id = 6;
+  string reservation_key = 7;
+  repeated CommissionMaterial required_materials = 8;
+}
+
+// Published to subject: forge.commissions.v1.assigned
+message CommissionAssigned {
+  forge.common.v1.EventMetadata metadata = 1;
+  string commission_id = 2;
+  string assigned_smith_id = 3;
+  string previous_smith_id = 4;
+}
+
+// Published to subject: forge.commissions.v1.started
+message CommissionStarted {
+  forge.common.v1.EventMetadata metadata = 1;
+  string commission_id = 2;
+  string assigned_smith_id = 3;
+  string reservation_id = 4;
+}
+
+// Published to subject: forge.commissions.v1.completed
+message CommissionCompleted {
+  forge.common.v1.EventMetadata metadata = 1;
+  string commission_id = 2;
+  string patron_id = 3;
+  string assigned_smith_id = 4;
+  string completion_notes = 5;
+}
+
+// Published to subject: forge.commissions.v1.cancelled
+message CommissionCancelled {
+  forge.common.v1.EventMetadata metadata = 1;
+  string commission_id = 2;
+  string patron_id = 3;
+  string previous_status = 4;
+  string reservation_id = 5;
+  string reason = 6;
+}
+
+// Published to subject: forge.commissions.v1.materials_expired
+message CommissionMaterialsExpired {
+  forge.common.v1.EventMetadata metadata = 1;
+  string commission_id = 2;
+  string reservation_id = 3;
+  string reservation_key = 4;
+  string reason = 5;
+}

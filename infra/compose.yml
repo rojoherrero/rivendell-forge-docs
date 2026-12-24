@@ -22,6 +22,7 @@ services:
       - secrets_identity:/run/secrets-hold/identity:ro
       - secrets_smiths:/run/secrets-hold/smiths:ro
       - secrets_materials:/run/secrets-hold/materials:ro
+      - secrets_commissions:/run/secrets-hold/commissions:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:8200/v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200'"]
       interval: 2s
@@ -50,6 +51,7 @@ services:
       - secrets_identity:/secrets/identity
       - secrets_smiths:/secrets/smiths
       - secrets_materials:/secrets/materials
+      - secrets_commissions:/secrets/commissions
     depends_on:
       openbao:
         condition: service_healthy
@@ -77,6 +79,8 @@ services:
       SMITHS_DB_PASSWORD_FILE: /run/secrets/smiths_db_password
       MATERIALS_DB_USER: ${MATERIALS_DB_USER:-materials_user}
       MATERIALS_DB_PASSWORD_FILE: /run/secrets/materials_db_password
+      COMMISSIONS_DB_USER: ${COMMISSIONS_DB_USER:-commissions_user}
+      COMMISSIONS_DB_PASSWORD_FILE: /run/secrets/commissions_db_password
     ports:
       - "5432:5432"
     volumes:
@@ -255,6 +259,46 @@ services:
     networks:
       - rivendell_forge
 
+  commissions:
+    build:
+      context: ../../rivendell-forge-commissions
+      dockerfile: Containerfile
+      network: host
+    restart: unless-stopped
+    userns_mode: keep-id:uid=65532,gid=65532
+    environment:
+      CONFIG_FILE: /etc/forge/config.yaml
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
+    ports:
+      - "8084:8084"
+    volumes:
+      - ./config/commissions.yaml:/etc/forge/config.yaml:ro,z
+      - secrets_commissions:/run/secrets:ro
+      - ./logs:/var/log/forge:z
+    depends_on:
+      openbao-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+      identity:
+        condition: service_healthy
+      smiths:
+        condition: service_healthy
+      materials:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/commissions", "--healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - rivendell_forge
+
   web:
     build:
       context: ../../rivendell-forge-web
@@ -317,6 +361,8 @@ services:
         condition: service_healthy
       materials:
         condition: service_healthy
+      commissions:
+        condition: service_healthy
       web:
         condition: service_started
       mf-inventory:
@@ -355,6 +401,12 @@ volumes:
       device: tmpfs
       o: size=1m,noexec,nosuid,nodev
   secrets_materials:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_commissions:
     driver: local
     driver_opts:
       type: tmpfs

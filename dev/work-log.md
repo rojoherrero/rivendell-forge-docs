@@ -92,3 +92,26 @@
 ### Verification
 - Verified all 3 frontend repos pass `make gen-api`, `make gen-contracts`, `make typecheck`, `make lint`, `make coverage` (≥ 95%), `make build`, and `make build-image`.
 - Verified live full-stack E2E via `./infra/up.sh`: identical shared ESM chunk hashes between Host `index.html` and `/remoteEntry.js`, `Cache-Control: no-cache` on entrypoints and SPA routes, `Cache-Control: public, max-age=31536000, immutable` on hashed JS/CSS, single Preflight-free remote CSS bundle (`standalone.css` tree-shaken out), real `404` on missing remote chunks, `/readyz` OK on all 3 SWS v3 containers, and failure isolation (`podman stop rivendell-forge_mf-inventory_1` → `502` on `/mf/inventory/*` while `/` and `/mf/workforce/*` stay `200`; `podman start` recovers `/mf/inventory/*` immediately with zero Host rebuild).
+
+---
+
+## 2026-12-24 — Slice 8.1 Complete: Commissions Contracts, Infra Wiring & `rivendell-forge-commissions` (Go)
+
+### Summary of Changes
+- **Wave 0 Contracts:**
+  - Added `proto/forge/commissions/v1/events.proto` (8 lifecycle & quote events; `buf lint` clean).
+  - Added `openapi/commissions-v1.yaml` (OpenAPI 3.1.0, 11 paths, 21 schemas, locked A1 `assigned_smith_active` warning flag & A2 default `reservation_ttl_seconds: 0`).
+  - Added 8-step Bruno walkthrough in `bruno/commissions-v1/`.
+  - Updated `specs/008-commissions-service.md` with locked semantics and Slice 8.1 verification status.
+- **Infrastructure Wiring (`infra/`):**
+  - Added OpenBao policy `infra/openbao/policies/commissions.hcl`, one-shot agent `infra/openbao/agent/commissions.hcl`, updated `infra/openbao/agent/postgres.hcl` & idempotent `infra/openbao/init.sh` (including `bao kv patch` for existing `secret/forge/postgres` volumes).
+  - Added `commissions_user` + `commissions` schema to `infra/postgres/init/01-init-schemas.sh` and `COMMISSIONS_DB_*` to `infra/compose.test.yml`.
+  - Added `infra/config/commissions.yaml`, wired `commissions` (`:8084`, `secrets_commissions` `tmpfs` volume, `OTEL_*`, `--healthcheck`) in `infra/compose.yml`, routed `/v1/commissions*` & `/health/commissions` in `infra/caddy/Caddyfile`, updated `infra/up.sh`, `infra/down.sh`, and `infra/README.md`.
+- **`rivendell-forge-commissions` (Go 1.27.5):** Implemented full hexagonal service (**80.1%** whole-repo coverage, all hand-written files ≤ 273 LOC, **26.4 MB** distroless image, `make test-integration` passing in `1.171s`).
+
+### Verification
+- Verified live full-stack E2E via `./infra/up.sh --observability --reset` against `http://localhost:8080` and Grafana LGTM (`:3000`):
+  - `FORGE_SMITHS` `DeliverAll` projection hydration (`GET /v1/commissions/smiths`).
+  - Live Go `otelgrpc` → Swift `:9093` `CheckAvailability`, `ReserveMaterials`, `ConsumeReservation`, and `ReleaseReservation` across happy path (`submit → check → approve → start → complete`), cancel path (`cancel → release`), TTL expiry path (`materials_expired → re-approve v2`), and deactivated smith warning (`assigned_smith_active: false`, `/start` `409 Conflict`).
+  - **Tempo:** Verified unified 7-span distributed traces spanning `rivendell-forge-gateway` → `rivendell-forge-commissions` (HTTP + `otelgrpc` + outbox) → `rivendell-forge-materials` (`GRPCTracingInterceptor` `:9093` + outbox) → NATS JetStream → `commissions` `CONSUMER` span, with **0** `/healthz`/`/readyz` spans.
+  - **Loki & JSONL:** Verified correlated OTLP structured logs by `trace_id` metadata matching `infra/logs/commissions-2026-12-24.log`, `0400` `secrets_commissions` isolation, and clean default no-op mode (`./infra/up.sh --no-build`).

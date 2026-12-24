@@ -1,0 +1,23 @@
+meta {
+  name: Start Forging (Consume Reservation)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{gatewayBaseUrl}}/v1/commissions/{{commissionId}}/start
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("starts forging and consumes reservation", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.status).to.equal("in_progress");
+    expect(res.body.reservation_status).to.equal("consumed");
+  });
+}

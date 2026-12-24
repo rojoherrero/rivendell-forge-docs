@@ -1,0 +1,26 @@
+meta {
+  name: Check Materials (gRPC)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{gatewayBaseUrl}}/v1/commissions/{{commissionId}}/check-materials
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("checks availability via materials gRPC", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.all_sufficient).to.be.a("boolean");
+  });
+}

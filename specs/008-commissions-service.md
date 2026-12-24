@@ -1,6 +1,6 @@
 # Slice 8 Spec — Commissions Service (`rivendell-forge-commissions`, Go)
 
-> **Status:** Planned *(Architecture locked 2026-12-20; contracts & implementation pending Wave 0–3)*  
+> **Status:** Slice 8.1 Complete (Backend, Contracts, Infra & Live E2E Verified — 2026-12-24); Slice 8.2 Go+WASM MFE Pending  
 > **Depends on:** [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md).
 
 ---
@@ -43,10 +43,11 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
 2. **`submitted` / `materials_expired` → `approved`:** Triggered by `master_smith` or `steward` via `POST /v1/commissions/{id}/approve`.
    - Increments `reservation_attempt` (`attempt = current + 1`) and builds deterministic `reservation_key = "commission:<commission_id>:v<attempt>"` (ensuring idempotent retries and collision-free re-reservation after TTL expiry).
    - If `required_materials` is non-empty, calls `materials` gRPC **`ReserveMaterials`** synchronously with the forwarded staff Bearer JWT and `x-request-id` (and OTel W3C `traceparent` via `otelgrpc`).
+   - `reservation_ttl_seconds` defaults to **`0` (non-expiring)** unless explicitly provided.
    - Atomically saves `status = 'approved'`, reservation metadata, optional quote (`quoted_amount`, `quoted_currency`), and enqueues `CommissionApproved` (+ `CommissionQuoted` if `quoted_amount` is set). If the local DB commit fails after gRPC success, attempts a best-effort compensating `ReleaseReservation`.
 3. **`approved` → `materials_expired`:** Triggered asynchronously when `commissions` consumes `forge.materials.v1.released` with `expired == true` matching an active reservation on an `approved` commission. Sets `reservation_status = 'expired'` and enqueues `CommissionMaterialsExpired`.
 4. **`approved` → `in_progress`:** Triggered by the assigned `smith`, `master_smith`, or `steward` via `POST /v1/commissions/{id}/start`.
-   - Requires `assigned_smith_id IS NOT NULL`.
+   - Requires `assigned_smith_id IS NOT NULL` AND the projected smith to be `active == true` (when `SmithDeactivated` arrives, `commissions` keeps `assigned_smith_id` and surfaces `assigned_smith_active = false` so staff can intentionally reassign before starting).
    - If `reservation_status == 'reserved'`, calls `materials` gRPC **`ConsumeReservation`** synchronously before committing `status = 'in_progress'`, `reservation_status = 'consumed'`, and enqueuing `CommissionStarted`.
 5. **`in_progress` → `completed`:** Triggered by the assigned `smith`, `master_smith`, or `steward` via `POST /v1/commissions/{id}/complete`. Commits `status = 'completed'`, optional `completion_notes`, and enqueues `CommissionCompleted`.
 6. **Any non-terminal → `cancelled`:** Triggered via `POST /v1/commissions/{id}/cancel`.
@@ -100,11 +101,11 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
 
 ## 8. Acceptance Criteria
 
-- [ ] `proto/forge/commissions/v1/events.proto` passes `buf lint` and `openapi/commissions-v1.yaml` + `bruno/commissions-v1/` are frozen in `rivendell-forge-docs`.
-- [ ] `rivendell-forge-commissions` passes `make vet`, `make test` (`-race`), `make coverage` (≥ 80% statements, all non-test/non-generated Go files ≤ 350 LOC, zero infra/OTel imports in `domain/`/`app/`), Vault-free & LGTM-free `make test-integration`, and minimal non-root OCI `make build-image`.
-- [ ] `rivendell-forge-docs/infra/` wires OpenBao (`secrets_commissions`), Postgres (`commissions` schema/user), Caddy (`/v1/commissions*`, `/health/commissions`), and Compose cleanly (`compose.yml` + `compose.test.yml`).
-- [ ] Staff Commissions UI (`/commissions` workflow views) is implemented directly as a Microfrontend remote (following the Slice 7 MFE blueprint) wired into `rivendell-forge-web` App Shell + live **Commissions (Go)** health dot via OpenAPI codegen (`make gen-api`, `make typecheck`, `make lint`, `make test`, `make coverage` ≥ 80%).
-- [ ] Full-stack E2E (`infra/up.sh --observability`) verifies:
-  - Unified Grafana Tempo trace spanning `rivendell-forge-gateway` → `rivendell-forge-commissions` (HTTP + `otelgrpc` client) → `rivendell-forge-materials` (`GRPCTracingInterceptor` `:9093` + outbox) → NATS.
-  - `FORGE_SMITHS` automatic `smith_projections` hydration, full `submit → approve (Reserve) → assign → start (Consume) → complete` flow, `cancel (Release)` flow, and TTL expiry (`materials_expired → re-approve v2`) flow.
-  - Correlated Loki OTLP logs + JSONL `trace_id`/`span_id`, and clean default no-op mode (`infra/up.sh --no-build`).
+- [x] `proto/forge/commissions/v1/events.proto` passes `buf lint` and `openapi/commissions-v1.yaml` + `bruno/commissions-v1/` are frozen in `rivendell-forge-docs`.
+- [x] `rivendell-forge-commissions` passes `make vet`, `make test` (`-race`), `make coverage` (**80.1%** statements, all hand-written Go files ≤ 273 LOC, zero infra/OTel imports in `domain/`/`app/`), Vault-free & LGTM-free `make test-integration`, and minimal non-root OCI `make build-image` (26.4 MB).
+- [x] `rivendell-forge-docs/infra/` wires OpenBao (`secrets_commissions`), Postgres (`commissions` schema/user), Caddy (`/v1/commissions*`, `/health/commissions`), and Compose cleanly (`compose.yml` + `compose.test.yml`).
+- [ ] *(Slice 8.2)* Staff Commissions UI (`/commissions` workflow views) is implemented directly as a **Go + WebAssembly** Microfrontend remote (`rivendell-forge-mf-commerce`) via Slice 7's `ForgeShellBridge` + `<ImperativeRemoteMount>` wired into `rivendell-forge-web` App Shell + live **Commissions (Go)** health dot.
+- [x] Full-stack E2E (`infra/up.sh --observability`) verifies:
+  - Unified Grafana Tempo trace spanning `rivendell-forge-gateway` → `rivendell-forge-commissions` (HTTP + `otelgrpc` client) → `rivendell-forge-materials` (`GRPCTracingInterceptor` `:9093` + outbox) → NATS JetStream → `commissions` consumer.
+  - `FORGE_SMITHS` automatic `smith_projections` hydration, full `submit → approve (Reserve) → assign → start (Consume) → complete` flow, `cancel (Release)` flow, TTL expiry (`materials_expired → re-approve v2`) flow, and deactivated smith warning (`assigned_smith_active: false`, `/start` `409`).
+  - Correlated Loki OTLP logs + JSONL `trace_id`/`span_id`, zero `/healthz`/`/readyz` spans, and clean default no-op mode (`infra/up.sh --no-build`).

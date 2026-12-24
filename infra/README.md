@@ -1,6 +1,6 @@
 # Local Infrastructure (`infra/`)
 
-Shared Podman Compose setup for running **OpenBao** (`quay.io/openbao/openbao:2`), **PostgreSQL** (`postgres:17-alpine`), **NATS JetStream** (`nats:2-scratch`), the microservices (`identity`, `smiths`, `materials`), the Microfrontend Staff Console (**`web`** Host App Shell + **`mf-inventory`** + **`mf-workforce`** remotes on rootless Rust `joseluisq/static-web-server:3.0.0-beta.6`, `:8080`, ~9.8 MB each), and the single-origin **Caddy Edge Gateway** (`http://localhost:8080`).
+Shared Podman Compose setup for running **OpenBao** (`quay.io/openbao/openbao:2`), **PostgreSQL** (`postgres:17-alpine`), **NATS JetStream** (`nats:2-scratch`), the microservices (`identity`, `smiths`, `materials`, `commissions`), the Microfrontend Staff Console (**`web`** Host App Shell + **`mf-inventory`** + **`mf-workforce`** remotes on rootless Rust `joseluisq/static-web-server:3.0.0-beta.6`, `:8080`, ~9.8 MB each), and the single-origin **Caddy Edge Gateway** (`http://localhost:8080`).
 
 ## Quickstart
 
@@ -32,6 +32,7 @@ Verify health through the Gateway:
 curl -s http://localhost:8080/health/identity
 curl -s http://localhost:8080/health/smiths
 curl -s http://localhost:8080/health/materials
+curl -s http://localhost:8080/health/commissions
 
 # OpenBao status (unsealed & initialized)
 curl -s http://127.0.0.1:8200/v1/sys/health | jq .
@@ -74,12 +75,13 @@ On startup, the one-shot `openbao-init` container auto-initializes and unseals O
 
 | Service | OpenBao KV v2 Path | AppRole Policy | Rendered `/run/secrets/*` (`0400`) |
 | --- | --- | --- | --- |
-| `postgres` | `secret/forge/postgres` | `postgres-policy` | `postgres_password`, `identity_db_password`, `smiths_db_password`, `materials_db_password` |
+| `postgres` | `secret/forge/postgres` | `postgres-policy` | `postgres_password`, `identity_db_password`, `smiths_db_password`, `materials_db_password`, `commissions_db_password` |
 | `identity` | `secret/forge/identity` | `identity-policy` | `db_password`, `jwt_signing_private_key`, `bootstrap_steward_password` |
 | `smiths` | `secret/forge/smiths` | `smiths-policy` | `db_password` |
 | `materials` | `secret/forge/materials` | `materials-policy` | `db_password` |
+| `commissions` | `secret/forge/commissions` | `commissions-policy` | `db_password` |
 
-> **Why `openbao` mounts `/run/secrets-hold/*:ro`:** In Linux/Podman, a named `tmpfs` volume is unmounted (and wiped) if its active mount count reaches `0`. Holding a read-only reference on the long-lived `openbao` container keeps all four `tmpfs` volumes mounted after one-shot `openbao-init` exits and across individual service restarts (e.g., `podman-compose restart identity`).
+> **Why `openbao` mounts `/run/secrets-hold/*:ro`:** In Linux/Podman, a named `tmpfs` volume is unmounted (and wiped) if its active mount count reaches `0`. Holding a read-only reference on the long-lived `openbao` container keeps all five `tmpfs` volumes mounted after one-shot `openbao-init` exits and across individual service restarts (e.g., `podman-compose restart identity`).
 
 ### Non-Secret YAML Overlays (`infra/config/`)
 
@@ -88,6 +90,7 @@ Each service ships its own `config/default.yaml` (baked into `/etc/forge/default
 - `infra/config/identity.yaml`
 - `infra/config/smiths.yaml`
 - `infra/config/materials.yaml`
+- `infra/config/commissions.yaml`
 
 Secrets are never placed in YAML files; they are injected exclusively via `*_FILE` environment variables pointing to `/run/secrets/*`.
 
@@ -103,7 +106,7 @@ export DATABASE_PASSWORD="$(podman exec -e BAO_ADDR=http://127.0.0.1:8200 -e BAO
 
 ## Ephemeral Integration Test Stack (`compose.test.yml`)
 
-Each backend microservice (`identity`, `smiths`, `materials`) runs `make test-integration` against an isolated, **RAM-backed (`tmpfs`), volume-free, OpenBao-free** Compose stack (`rivendell-forge-test`) on non-conflicting localhost ports so integration tests never depend on or wipe the main development database:
+Each backend microservice (`identity`, `smiths`, `materials`, `commissions`) runs `make test-integration` against an isolated, **RAM-backed (`tmpfs`), volume-free, OpenBao-free** Compose stack (`rivendell-forge-test`) on non-conflicting localhost ports so integration tests never depend on or wipe the main development database:
 
 - **`postgres-test`** (`postgres:17-alpine`) on **`127.0.0.1:5433`** (reuses `./postgres/init/01-init-schemas.sh` via `*_DB_PASSWORD` env vars)
 - **`nats-test`** (`nats:2-scratch`, JetStream enabled) on **`127.0.0.1:4223`** (client) & **`127.0.0.1:8223`** (HTTP `/healthz`)
@@ -121,23 +124,24 @@ OpenTelemetry traces and OTLP structured logs are **opt-in** so the default dev 
 
 ```bash
 cd infra
-./up.sh --observability        # starts Grafana LGTM + enables OTLP traces & logs on Caddy, identity, smiths, materials
+./up.sh --observability        # starts Grafana LGTM + enables OTLP traces & logs on Caddy, identity, smiths, materials, commissions
 # Open Grafana UI at http://localhost:3000 (Explore / Drilldown: Tempo Traces + Loki Logs + Prometheus)
 ```
 
 - **Grafana UI:** `http://127.0.0.1:3000` (`--profile observability` only; anonymous local Admin access enabled)
 - **Persistent telemetry storage:** Named volume `lgtm_data` mounted at `/data` persists Tempo traces, Loki logs, Prometheus metrics, and Grafana state across restarts (wiped only on `./up.sh --reset` or `./down.sh --reset`).
-- **OTLP receivers (loopback only):** `127.0.0.1:4318` (HTTP/Protobuf, used by Caddy gateway + `identity`, `smiths`, `materials` → `http://otel-lgtm:4318` for `/v1/traces` and `/v1/logs`) and `127.0.0.1:4317` (gRPC, available for optional local OTLP/gRPC clients)
+- **OTLP receivers (loopback only):** `127.0.0.1:4318` (HTTP/Protobuf, used by Caddy gateway + `identity`, `smiths`, `materials`, `commissions` → `http://otel-lgtm:4318` for `/v1/traces` and `/v1/logs`) and `127.0.0.1:4317` (gRPC, available for optional local OTLP/gRPC clients)
 - **Log correlation:** When observability is active, backend services export structured logs via OTLP/HTTP to Loki (correlated with Tempo traces in Grafana Explore) *and* keep writing daily JSONL files to `infra/logs/` enriched with top-level `trace_id` and `span_id` fields.
 - **Returning to default mode:** Run `./up.sh --no-build` (or `./down.sh`) — `otel-lgtm` stops cleanly (preserving `lgtm_data`) and all services revert to silent no-op OTLP and local-only JSONL logs.
 
 ## Local Log Files (`infra/logs/`)
 
-Application services (`identity`, `smiths`, `materials`) configure `logging.dir: /var/log/forge` in `infra/config/<service>.yaml` (bind-mounted from `infra/logs/` with `:z` + `keep-id:uid=65532,gid=65532` for rootless Podman `nonroot` compatibility). They tee pure structured JSON lines to both `stdout` (so `podman-compose logs` still works) and daily UTC-rolled files:
+Application services (`identity`, `smiths`, `materials`, `commissions`) configure `logging.dir: /var/log/forge` in `infra/config/<service>.yaml` (bind-mounted from `infra/logs/` with `:z` + `keep-id:uid=65532,gid=65532` for rootless Podman `nonroot` compatibility). They tee pure structured JSON lines to both `stdout` (so `podman-compose logs` still works) and daily UTC-rolled files:
 
 - `infra/logs/identity-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/smiths-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/materials-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
+- `infra/logs/commissions-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 
 Infrastructure containers (`openbao`, `openbao-init`, `postgres`, `nats`, `otel-lgtm` when enabled, `web`, `gateway`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
 

@@ -32,6 +32,7 @@ read_secret() {
 IDENTITY_DB_PASSWORD="$(read_secret IDENTITY_DB_PASSWORD)"
 SMITHS_DB_PASSWORD="$(read_secret SMITHS_DB_PASSWORD)"
 MATERIALS_DB_PASSWORD="$(read_secret MATERIALS_DB_PASSWORD)"
+COMMISSIONS_DB_PASSWORD="$(read_secret COMMISSIONS_DB_PASSWORD)"
 
 psql -v ON_ERROR_STOP=1 \
   --username "$POSTGRES_USER" \
@@ -41,7 +42,9 @@ psql -v ON_ERROR_STOP=1 \
   -v smiths_user="$SMITHS_DB_USER" \
   -v smiths_pw="$SMITHS_DB_PASSWORD" \
   -v materials_user="$MATERIALS_DB_USER" \
-  -v materials_pw="$MATERIALS_DB_PASSWORD" <<-'EOSQL'
+  -v materials_pw="$MATERIALS_DB_PASSWORD" \
+  -v commissions_user="$COMMISSIONS_DB_USER" \
+  -v commissions_pw="$COMMISSIONS_DB_PASSWORD" <<-'EOSQL'
   -- Prevent services from accidentally creating objects in the shared public schema.
   REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
@@ -65,4 +68,11 @@ psql -v ON_ERROR_STOP=1 \
   REVOKE ALL ON SCHEMA materials FROM PUBLIC;
   GRANT USAGE, CREATE ON SCHEMA materials TO :"materials_user";
   ALTER ROLE :"materials_user" SET search_path = materials;
+
+  -- Commissions service (Go — Slice 8)
+  CREATE ROLE :"commissions_user" LOGIN PASSWORD :'commissions_pw';
+  CREATE SCHEMA commissions AUTHORIZATION :"commissions_user";
+  REVOKE ALL ON SCHEMA commissions FROM PUBLIC;
+  GRANT USAGE, CREATE ON SCHEMA commissions TO :"commissions_user";
+  ALTER ROLE :"commissions_user" SET search_path = commissions;
 EOSQL

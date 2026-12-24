@@ -1,0 +1,28 @@
+meta {
+  name: List Projected Smiths
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{gatewayBaseUrl}}/v1/commissions/smiths?active=true
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items && res.body.items.length > 0) {
+    bru.setVar("smithId", res.body.items[0].identity_id);
+  }
+}
+
+tests {
+  test("returns projected smiths list", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.items).to.be.an("array");
+  });
+}

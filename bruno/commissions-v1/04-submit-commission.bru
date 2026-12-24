@@ -1,0 +1,43 @@
+meta {
+  name: Submit Commission
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{gatewayBaseUrl}}/v1/commissions
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "title": "Reforge the Shards of Narsil",
+    "description": "Longsword reforged with mithril runes and star-iron fuller.",
+    "item_category": "blades",
+    "priority": "royal",
+    "required_materials": [
+      {
+        "material_id": "{{materialId}}",
+        "quantity": 1
+      }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.status === 201 && res.body.id) {
+    bru.setVar("commissionId", res.body.id);
+  }
+}
+
+tests {
+  test("submits commission cleanly", function() {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.body.status).to.equal("submitted");
+  });
+}
