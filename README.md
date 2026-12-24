@@ -1,6 +1,8 @@
 # The Forge of Rivendell — Architecture, Contracts & Specs
 
-Central documentation, contracts, and local-infrastructure hub for **The Forge of Rivendell**, a polyglot microservices system (**Go** + **Rust**, **PostgreSQL**, **NATS JetStream**) built incrementally using spec-driven AI-assisted engineering.
+![Polyglot](https://img.shields.io/badge/stack-Go%20%C2%B7%20Rust%20%C2%B7%20Swift%206%20%C2%B7%20TS%20%C2%B7%20WASM-00ADD8) ![Messaging](https://img.shields.io/badge/messaging-NATS%20JetStream-27AAE1?logo=natsdotio&logoColor=white) ![Secrets](https://img.shields.io/badge/secrets-OpenBao-2C4F7C) ![Observability](https://img.shields.io/badge/observability-OpenTelemetry-425CC7?logo=opentelemetry&logoColor=white) ![License](https://img.shields.io/badge/license-MIT-blue)
+
+Central documentation, contracts, and local-infrastructure hub for **The Forge of Rivendell**, a polyglot microservices & microfrontends platform (**Go**, **Rust**, **Swift 6**, **React/TypeScript**, **WebAssembly**, **PostgreSQL 17**, **NATS JetStream**, **OpenBao**, **OpenTelemetry**) built incrementally using spec-driven AI-assisted engineering.
 
 ## Project Goals
 
@@ -26,16 +28,22 @@ Central documentation, contracts, and local-infrastructure hub for **The Forge o
 └── dev/                       # Work to be done: roadmap (with icebox) & active/planned slices
 ```
 
-## Service Repositories (Polyrepo under `rivendell-project/`)
+## Service & Microfrontend Repositories (Polyrepo under `rivendell-project/`)
 
-Each service lives in its own sibling repository under `rivendell-project/` and consumes `.proto` / OpenAPI contracts from this repo:
+Each service and microfrontend lives in its own sibling repository under `rivendell-project/` and consumes `.proto`, OpenAPI, and MFE contracts from this repo (badges auto-update via `make coverage` using `scripts/update-coverage-badge.sh`):
 
-1. **[`rivendell-forge-identity`](https://github.com/rojoherrero/rivendell-forge-identity)** *(Slice 1 — Go)*: Authentication, Ed25519 JWT + JWKS, revocable refresh tokens, RBAC roles, identity lifecycle events.
-2. **[`rivendell-forge-smiths`](https://github.com/rojoherrero/rivendell-forge-smiths)** *(Slice 2 — Rust)*: Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation.
-3. **[`rivendell-forge-web`](https://github.com/rojoherrero/rivendell-forge-web)** *(Slice 3 — React/TypeScript)*: Single-origin Dark Elven Twilight Forge UI behind the Caddy gateway (`:8080`).
-4. **[`rivendell-forge-materials`](https://github.com/rojoherrero/rivendell-forge-materials)** *(Slice 3 — Swift 6)*: Raw-material ledger and atomic stock reservations (REST `:8083` + internal gRPC `:9093`).
-5. **[`rivendell-forge-commissions`](https://github.com/rojoherrero/rivendell-forge-commissions)** *(Slice 8 — Go, Planned)*: Patron commission intake, staff quoting/approval, atomic material reservation via internal gRPC (`materials:9093`), local smith read-model coordination (`FORGE_SMITHS`), and commission lifecycle tracking.
-6. *Upcoming slices (see [dev/roadmap.md](dev/roadmap.md))*: Microfrontends Evolution (Slice 7), `commissions` (Slice 8), Patron Portal `rivendell-forge-portal` (Slice 9), `treasury` (Slice 10), Edge Gateway Evolution (Slice 11), Native Android App `rivendell-forge-android` (Slice 12), `procurement` (Slice 13), `lorekeeper` AI (Slice 14). *(Slices 4–6 complete: SOLID refactoring & ≥ 80% coverage, Externalized YAML Config & OpenBao Secrets Vault, and OpenTelemetry + Grafana LGTM observability.)*
+| Repository | Slice | Stack | Coverage | Responsibility |
+| --- | --- | --- | --- | --- |
+| [`rivendell-forge-identity`](https://github.com/rojoherrero/rivendell-forge-identity) | 1 | Go | ![Coverage](https://img.shields.io/badge/coverage-83.7%25-brightgreen) | Authentication, Ed25519 JWT + JWKS, revocable refresh tokens, RBAC roles, identity lifecycle events |
+| [`rivendell-forge-smiths`](https://github.com/rojoherrero/rivendell-forge-smiths) | 2 | Rust | ![Coverage](https://img.shields.io/badge/coverage-81.0%25-brightgreen) | Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation |
+| [`rivendell-forge-materials`](https://github.com/rojoherrero/rivendell-forge-materials) | 3 | Swift 6 | ![Coverage](https://img.shields.io/badge/coverage-84.8%25-brightgreen) | Raw-material ledger and atomic stock reservations (REST `:8083` + internal gRPC `:9093`) |
+| [`rivendell-forge-commissions`](https://github.com/rojoherrero/rivendell-forge-commissions) | 8.1 | Go | ![Coverage](https://img.shields.io/badge/coverage-80.1%25-brightgreen) | Patron commission intake, quoting, atomic gRPC material reservations, `FORGE_SMITHS` projection, lifecycle |
+| [`rivendell-forge-web`](https://github.com/rojoherrero/rivendell-forge-web) | 3 / 7 | React 19 / TS | ![Coverage](https://img.shields.io/badge/coverage-95.8%25-brightgreen) | Staff Console Host App Shell (`@module-federation/vite`, `forge_shell/*` SDK + WASM `ForgeShellBridge`) |
+| [`rivendell-forge-mf-inventory`](https://github.com/rojoherrero/rivendell-forge-mf-inventory) | 7 | React 19 / TS | ![Coverage](https://img.shields.io/badge/coverage-97.6%25-brightgreen) | Inventory MFE Remote (`/mf/inventory/*` — Materials Vault & future Slice 13 Procurement) |
+| [`rivendell-forge-mf-workforce`](https://github.com/rojoherrero/rivendell-forge-mf-workforce) | 7 | React 19 / TS | ![Coverage](https://img.shields.io/badge/coverage-96.2%25-brightgreen) | Workforce MFE Remote (`/mf/workforce/*` — Forge Roster, Workbench, Identity Directory) |
+| [`rivendell-forge-mf-commerce`](https://github.com/rojoherrero/rivendell-forge-mf-commerce) | 8.2 | Go + WASM | ![Coverage](https://img.shields.io/badge/coverage-planned-lightgrey) | Commerce MFE Remote (`/mf/commerce/*` — Staff Commissions & future Slice 10 Treasury/Billing) |
+
+*Upcoming slices (see [dev/roadmap.md](dev/roadmap.md)):* Slice 8.2 (`rivendell-forge-mf-commerce` Go + WASM), Patron Portal `rivendell-forge-portal` (Slice 9), `treasury` (Slice 10), Edge Gateway Evolution (Slice 11), Native Android App `rivendell-forge-android` (Slice 12), `procurement` (Slice 13), `lorekeeper` AI (Slice 14). *(Slices 4–7 & 8.1 complete.)*
 
 ## Running Locally & Default Login
 
