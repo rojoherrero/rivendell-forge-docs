@@ -18,9 +18,10 @@ This directory records key architectural decisions made for the Forge of Rivende
 | [0010](0010-swift-service-stack-and-testing.md) | Swift Service Baseline Stack and Testing Strategy | Superseded by [0015](0015-consolidate-backend-to-go-and-rust.md) |
 | [0011](0011-config-and-secrets-vault.md) | Externalized YAML Configuration and OpenBao Secrets Vault | Accepted |
 | [0012](0012-opentelemetry-and-distributed-observability.md) | OpenTelemetry and Distributed Observability | Accepted |
-| [0013](0013-microfrontends-architecture.md) | Microfrontends Architecture for the Staff Console | Accepted |
+| [0013](0013-microfrontends-architecture.md) | Microfrontends Architecture for the Staff Console | Accepted *(Amended by [0016](0016-standardize-mfes-on-react-retire-wasm-crud.md))* |
 | [0014](0014-edge-gateway-and-lean-bff.md) | Unified Rust Edge Gateway and Lean BFF | Accepted |
 | [0015](0015-consolidate-backend-to-go-and-rust.md) | Consolidate Backend Stack to Go and Rust (Freeze Swift) | Accepted |
+| [0016](0016-standardize-mfes-on-react-retire-wasm-crud.md) | Standardize Staff Console Microfrontends on React 19 / TypeScript (Retire WASM CRUD UIs) | Accepted |
 
 ## Status Lifecycle
 

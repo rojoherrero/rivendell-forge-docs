@@ -1,6 +1,6 @@
 # ADR 0013: Microfrontends Architecture for the Staff Console
 
-- **Status:** Accepted
+- **Status:** Accepted *(Amended by [ADR 0016](0016-standardize-mfes-on-react-retire-wasm-crud.md) — WASM CRUD remotes retired; Staff Console standardized on React 19 / TypeScript)*
 - **Date:** 2026-12-24
 - **Amends:** [ADR 0009](0009-web-ui-and-gateway-baseline.md) (Web UI architecture section; single-origin gateway & containerized Node 22 toolchain remain in force)
 

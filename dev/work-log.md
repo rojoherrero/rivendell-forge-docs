@@ -160,3 +160,14 @@
 - **Policy & Roadmap Alignment:**
   - Marked `docs/adr/0010-swift-service-stack-and-testing.md` as superseded and updated `docs/adr/README.md`, `AGENTS.md`, `README.md`, and `rivendell-forge-materials/AGENTS.md` with the Swift freeze notice.
   - Updated `dev/roadmap.md` and `README.md` to exclude Swift from `treasury` (Slice 13) and `procurement` (Slice 15), skip deep Swift refactoring of `materials` in Slice 10, schedule **Slice 11 — Rewrite `rivendell-forge-materials` in Rust or Go (Retire Swift)** (target language TBD), and renumber subsequent upcoming slices (Slices 12–16).
+
+
+---
+
+## 2026-12-25 — Slice 10 Wave 1 Complete & Architecture Consolidation (ADR 0015 Updated, ADR 0016 Accepted)
+
+### Summary of Changes
+- **Slice 10 Wave 1 (Rust Backends):** Completed parallel hardening of `rivendell-forge-gateway` (`140139b`, 35/35 tests, **87.7%** coverage, 7.61 MB OCI image) and `rivendell-forge-smiths` (`6ceae22`, 81/81 unit + 2/2 integration tests, **87.1%** coverage, 9.85 MB OCI image), and established a **≥ 85%** minimum coverage floor across all active repos.
+- **Backend Language Allocation (`ADR 0015` refined):** Locked **"Perimeter & High-Integrity Ledgers in Rust / Workflows & Integrations in Go"** — **Rust** for `gateway`, `smiths`, `materials` (Slice 12 rewrite with `tonic` gRPC), `identity` (Slice 13 rewrite), and `treasury` (Slice 16); **Go** for `commissions` and `procurement` (Slice 18).
+- **ADR 0016 (`docs/adr/0016-standardize-mfes-on-react-retire-wasm-crud.md`):** Standardized all Staff Console microfrontends on **React 19 / TypeScript (`@module-federation/vite`)**, froze Go + WASM CRUD UIs (`rivendell-forge-mf-commerce` maintenance-only pending its own dedicated **Slice 14** React rewrite & `ForgeShellBridge` retirement), and reserved future WASM strictly for focused client-side compute modules.
+- **Roadmap Finalized (Slices 11–19):** Scheduled **Slice 11 — Polyglot Mutation Testing** (`cargo-mutants`, `gremlins`, `StrykerJS`), **Slice 12 — `materials` (Rust)**, **Slice 13 — `identity` (Rust)**, **Slice 14 — `mf-commerce` (React 19/TS)**, **Slice 15 — `portal` (options logged)**, **Slice 16 — `treasury` (Rust)**, **Slice 17 — Android (+ JVM PITest)**, **Slice 18 — `procurement` (Go)**, and **Slice 19 — `lorekeeper` AI**.
