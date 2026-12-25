@@ -2,6 +2,10 @@
 
 > Active working document tracking the agreed architecture, vertical-slice checklist, and next milestones for **The Forge of Rivendell**.
 
+> [!IMPORTANT]
+> **Active Slice:** [**Slice 10 — General Review, Refactoring & Quality Hardening**](#active-slice)
+> **Completed:** Slices 0–9 · **Up Next:** Slice 11 (Rewrite `rivendell-forge-materials` in Rust or Go)
+
 ## 1. Agreed Initial Architecture (Slices 1–2)
 
 ```mermaid
@@ -112,13 +116,22 @@ Completed per [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md) & [Spec 
 - [x] Replaced Caddy at `:8080` with **`rivendell-forge-gateway`** (Rust `axum` + `reqwest`/`rustls` + `aes-gcm` + `jsonwebtoken`, **86.74%** pure prod line coverage, 19/19 tests, max file 286 LOC, **7.58 MB** `distroless` OCI image, **3.2 MB** live RAM): Defense-in-Depth Ed25519 JWKS edge AuthN, stateless AES-256-GCM `HttpOnly` `forge_session` cookies backed by OpenBao `secret/forge/gateway` (`SESSION_KEY_FILE`), single-flight server-side refresh + 15s grace cache, stateless CSRF (`X-Forge-CSRF: 1` + `Origin`/`Sec-Fetch-Site`), per-IP auth rate limiting (`429`), concurrent `GET /bff/health`, streaming `/mf/*` proxy, and pure-Rust OTel OTLP/HTTP root tracing
 - [x] Migrated **`rivendell-forge-web`** Host App Shell (**96.67%** lines, 19/19 tests, `AuthContext.tsx` 100%, `Layout.tsx` 99.15%) to `/bff/auth/*`, `/bff/health`, and `X-Forge-CSRF: 1` with zero browser `sessionStorage` tokens and **zero changes** to `mf-inventory`, `mf-workforce`, and `mf-commerce`; removed `infra/caddy/` and verified live full-stack E2E + Grafana Tempo traces + clean default no-op mode
 
-### Slice 10 — General Review, Refactoring & Quality Hardening
+---
+
+<a id="active-slice"></a>
+### 🔨 Slice 10 — General Review, Refactoring & Quality Hardening *(Active)*
+
+> [!IMPORTANT]
+> **Current focus** — cross-repo quality, UI/UX consistency, Go coverage reporting, and spec/doc cleanup before starting the Slice 11 `materials` rewrite and external-facing Slices 12–16.
+
 - [ ] Cross-repo review & refactoring pass (SOLID/SRP, ≤ 350 LOC ceiling, hexagonal boundaries, security, and dependency hygiene) across backend services (`identity`, `smiths`, `commissions`, upgraded Slice 9 `gateway`; skip deep refactoring of frozen Swift `materials` pending Slice 11), Staff Console Host & MFE remotes (`web`, `mf-inventory`, `mf-workforce`, `mf-commerce`), and shared `infra/` & contracts
 - [ ] **UI/UX consistency pass:**
   - Replace side drawers with centered detail modals (starting with **Materials Vault** in `rivendell-forge-mf-inventory` and checking `DrawerShell` usages in `rivendell-forge-web` / `rivendell-forge-mf-workforce` to match the centered two-column modal introduced in `rivendell-forge-mf-commerce`).
   - Reposition the **Forge Services** health status block (`ServiceHealthPill` in `rivendell-forge-web/src/components/Layout.tsx`) so it no longer sits awkwardly in the middle of the Elrond / Staff Console layout (final placement TBD during Slice 10).
 - [ ] **Readable Go HTML coverage reports:** Supplement or replace `go tool cover -html` across Go repos (`rivendell-forge-identity`, `rivendell-forge-commissions`, `rivendell-forge-mf-commerce`) with a clean summary-table HTML report (directory/file breakdown + coverage bars, matching Vitest & `llvm-cov` HTML reports) while keeping `coverage/coverage.out` intact for tooling/badges.
 - [ ] Unit/integration test coverage, observability/config parity, and documentation/spec drift cleanup across Slices 5–9 before starting Slice 11 and external-facing customer/mobile slices (Slices 12–16)
+
+---
 
 ### Slice 11 — Rewrite `rivendell-forge-materials` in Rust or Go (Retire Swift)
 - [ ] Decide target backend language for `rivendell-forge-materials` per [ADR 0015](../docs/adr/0015-consolidate-backend-to-go-and-rust.md): **Rust** (`axum` + `tonic` + `sqlx` + `async-nats`) vs. **Go** (`net/http` + `grpc-go` + `sqlc` + `nats.go`)

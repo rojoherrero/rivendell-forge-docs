@@ -9,7 +9,7 @@ Before designing or coding in any service repository, consult `rivendell-forge-d
 2. **`docs/vision.md`** — Timeless domain vision: ubiquitous language, RBAC roles, and domain bounded contexts only (keep slice numbers, tech stacks, and platform/refactoring milestones out of `vision.md` — those live in `dev/roadmap.md`).
 3. **`proto/`** & **`openapi/`** — Authoritative async event schemas (Protobuf/Buf) and HTTP contracts (OpenAPI).
 4. **`specs/`** — **Work done:** living canonical specifications of the implemented system (scope, contracts, edge cases, acceptance criteria). Keep these updated as each slice completes.
-5. **`dev/`** — **Work to be done:** single-source-of-truth slice schedule & icebox (`dev/roadmap.md`) plus in-progress and planned slice plans (`dev/slice-*.md`). Once a slice is done, fold its finalized behavior into `specs/` + `docs/adr/`, check it off in `dev/roadmap.md`, remove the finished plan from `dev/`, and record pitfalls/learnings in `docs/retrospectives.md`.
+5. **`dev/`** — **Work to be done:** single-source-of-truth slice schedule & icebox (`dev/roadmap.md`) plus in-progress and planned slice plans (`dev/slice-*.md`). Once a slice is done, fold its finalized behavior into `specs/` + `docs/adr/`, check it off in `dev/roadmap.md` and move the `#active-slice` highlight (top `[!IMPORTANT]` banner + inline spotlight) to the next slice, remove the finished plan from `dev/`, and record pitfalls/learnings in `docs/retrospectives.md`.
 
 ## 2. Spec-Driven Slice Workflow
 
@@ -19,7 +19,7 @@ Every feature or microservice slice follows five steps:
 2. **Contracts:** Define or update `.proto` event schemas (linted with `buf lint`) and OpenAPI specs in `rivendell-forge-docs`.
 3. **Plan:** Break the implementation into small, reviewable steps inside the target service repo.
 4. **Implement & Verify:** Write code alongside unit + integration tests (real Postgres & NATS via Compose where appropriate). Never skip error handling, idempotency checks, or migrations.
-5. **Close & Retrospect:** Fold the completed work into `specs/` (work done), remove the finished plan from `dev/` (work to be done), update each modified service repo's `dev/work-log.md`, and record key pitfalls/learnings in `docs/retrospectives.md`.
+5. **Close & Retrospect:** Fold the completed work into `specs/` (work done), check off the slice in `dev/roadmap.md` and advance the `#active-slice` highlight (top `[!IMPORTANT]` banner + inline `🔨 ... *(Active)*` spotlight) to the next slice, remove the finished plan from `dev/` (work to be done), update each modified service repo's `dev/work-log.md`, and record key pitfalls/learnings in `docs/retrospectives.md`.
 
 ## 3. Cross-Service Engineering Rules
 
