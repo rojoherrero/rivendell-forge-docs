@@ -129,13 +129,13 @@ Completed per [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md) & [Spec 
   - Replace side drawers with centered detail modals (starting with **Materials Vault** in `rivendell-forge-mf-inventory` and checking `DrawerShell` usages in `rivendell-forge-web` / `rivendell-forge-mf-workforce` to match the centered two-column modal introduced in `rivendell-forge-mf-commerce`).
   - Reposition the **Forge Services** health status block (`ServiceHealthPill` in `rivendell-forge-web/src/components/Layout.tsx`) so it no longer sits awkwardly in the middle of the Elrond / Staff Console layout (final placement TBD during Slice 10).
 - [ ] **Readable Go HTML coverage reports:** Supplement or replace `go tool cover -html` across Go repos (`rivendell-forge-identity`, `rivendell-forge-commissions`, `rivendell-forge-mf-commerce`) with a clean summary-table HTML report (directory/file breakdown + coverage bars, matching Vitest & `llvm-cov` HTML reports) while keeping `coverage/coverage.out` intact for tooling/badges.
-- [ ] Unit/integration test coverage, observability/config parity, and documentation/spec drift cleanup across Slices 5–9 before starting Slice 11 and external-facing customer/mobile slices (Slices 12–16)
+- [ ] Unit/integration test coverage (**≥ 85% minimum across all active repos**), observability/config parity, and documentation/spec drift cleanup across Slices 5–9 before starting Slice 11 and external-facing customer/mobile slices (Slices 12–16)
 
 ---
 
 ### Slice 11 — Rewrite `rivendell-forge-materials` in Rust or Go (Retire Swift)
 - [ ] Decide target backend language for `rivendell-forge-materials` per [ADR 0015](../docs/adr/0015-consolidate-backend-to-go-and-rust.md): **Rust** (`axum` + `tonic` + `sqlx` + `async-nats`) vs. **Go** (`net/http` + `grpc-go` + `sqlc` + `nats.go`)
-- [ ] Rewrite `rivendell-forge-materials` in-place preserving 100% wire, schema, config, and observability parity (`openapi/materials-v1.yaml` `:8083`, `proto/forge/materials/v1/{service,events}.proto` `:9093`, Postgres `materials` schema & migrations, `FORGE_MATERIALS` Transactional Outbox, Reservation TTL Sweeper, OpenBao `secrets_materials` + `config/default.yaml`, OTel OTLP/HTTP, `distroless/static` OCI image, `make coverage` ≥ 80%, `make test-integration`) with zero changes to `commissions`, `gateway`, `mf-inventory`, or `web`
+- [ ] Rewrite `rivendell-forge-materials` in-place preserving 100% wire, schema, config, and observability parity (`openapi/materials-v1.yaml` `:8083`, `proto/forge/materials/v1/{service,events}.proto` `:9093`, Postgres `materials` schema & migrations, `FORGE_MATERIALS` Transactional Outbox, Reservation TTL Sweeper, OpenBao `secrets_materials` + `config/default.yaml`, OTel OTLP/HTTP, `distroless/static` OCI image, `make coverage` ≥ 85%, `make test-integration`) with zero changes to `commissions`, `gateway`, `mf-inventory`, or `web`
 - [ ] Verify full-stack E2E (`infra/up.sh --observability`) including `commissions` → `materials` gRPC `:9093` traces, remove Swift toolchain/badge references from docs, and update `specs/004-materials-service.md` & `docs/retrospectives.md`
 
 ### Slice 12 — Patron Self-Registration & Customer Portal (`rivendell-forge-portal`)
@@ -189,3 +189,12 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
 ### Rust Platform / Infra Plane (`identity` Go → Rust) *(Logged 2026-12-25 — Future Idea)*
 - **Idea:** Standardize platform/infrastructure-plane services on **Rust** (`gateway`, `static-web-server`, and potentially `identity`) while keeping business-domain services primarily in **Go** (or mixed Go/Rust).
 - **Status:** Intentionally unscheduled; revisit after **Slice 11** (`materials` rewrite) and **Slice 12** (`POST /v1/auth/register`) to weigh the cohesion benefit against the cost of a second full rewrite.
+
+### Mutation Testing (Polyglot PITest Equivalents) *(Logged 2026-12-25 — Future Idea)*
+- **Goal:** Complement the ≥ 85% line-coverage floor by verifying assertion strength on pure domain rules, state machines, and security-critical adapters.
+- **Tooling by stack:**
+  - **Rust (`gateway`, `smiths`):** [`cargo-mutants`](https://mutants.rs/) (scoped to `src/domain/`, `src/app/`, and security adapters like `ratelimit`/`jwks`, plus `--in-diff` on PRs).
+  - **Go (`identity`, `commissions`, `mf-commerce`):** [`gremlins`](https://github.com/go-gremlins/gremlins) (scoped to `internal/domain/`, `internal/app/`, `internal/adapter/crypto/`, `internal/ui/`, plus `--diff`).
+  - **TypeScript / React (`web`, `mf-inventory`, `mf-workforce`):** [`StrykerJS`](https://stryker-mutator.io/) (`@stryker-mutator/vitest-runner`) on shared shell/auth/API logic.
+  - **Kotlin / Android (Slice 14 `rivendell-forge-android`):** Native **PITest** (`gradle-pitest-plugin`) on pure JVM domain/ViewModel unit tests.
+- **Workflow convention if adopted:** Expose as an opt-in `make mutants` target (separate from fast `make test`) and exclude `main.*`, `sqlcgen/`, `gen/proto/`, OTel/logging glue, and presentational JSX.

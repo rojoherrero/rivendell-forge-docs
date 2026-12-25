@@ -28,7 +28,7 @@ Although `rivendell-forge-materials` was implemented cleanly and meets every qua
    - Preserve 100% of external and internal contracts so zero downstream changes are required in `commissions`, `gateway`, `mf-inventory`, or `web`:
      - REST contract (`openapi/materials-v1.yaml` on `:8083`) and internal gRPC contract (`proto/forge/materials/v1/{service,events}.proto` on `:9093`).
      - PostgreSQL `materials` schema & existing migration compatibility (`materials_user`), NATS `FORGE_MATERIALS` outbox publishing, and reservation TTL sweeper semantics.
-     - OpenBao `secrets_materials` + YAML config (`ADR 0011`), OpenTelemetry OTLP/HTTP (`ADR 0012`), `make coverage` (≥ 80%), `make test-integration`, and slim `distroless/static` OCI image.
+     - OpenBao `secrets_materials` + YAML config (`ADR 0011`), OpenTelemetry OTLP/HTTP (`ADR 0012`), `make coverage` (≥ 85%), `make test-integration`, and slim `distroless/static` OCI image.
 
 ## Consequences
 

@@ -32,6 +32,7 @@ Every feature or microservice slice follows five steps:
 - **Idempotency:** Every event consumer persists processed `event_id` values inside its own Postgres schema transactionally with its state update.
 - **AuthN/AuthZ:** Only `identity` handles passwords and signs JWTs (Ed25519). Other services verify JWTs statelessly via `identity`'s `/.well-known/jwks.json` endpoint and enforce RBAC claims.
 - **Operational baseline:** Every service exposes `/healthz` (liveness), `/readyz` (DB + NATS readiness), and structured JSON logs.
+- **Minimum test coverage:** Every active repository must maintain at least **85%** whole-repo test coverage (`make coverage`).
 - **Slim OCI containers (Podman/Buildah):** Every service uses a multi-stage `Containerfile` producing a minimal, non-root image (`scratch` or `distroless/static:nonroot`, no shell/package manager):
   - **Go:** Static binary (`CGO_ENABLED=0`, `-trimpath -ldflags="-s -w"`).
   - **Rust:** Static `musl` binary with pure-Rust TLS (`rustls`, no OpenSSL) and stripped release symbols.
