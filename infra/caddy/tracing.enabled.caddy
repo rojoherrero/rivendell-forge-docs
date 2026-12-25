@@ -1,9 +1,0 @@
-# Tracing enabled (`--profile observability` / `./up.sh --observability` — ADR 0012).
-# Traces API traffic and JWKS lookups while skipping `/health/*` and static web assets.
-@traced_routes {
-	path /v1/* /.well-known/jwks.json
-}
-
-tracing @traced_routes {
-	span forge-gateway
-}

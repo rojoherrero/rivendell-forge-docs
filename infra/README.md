@@ -1,6 +1,6 @@
 # Local Infrastructure (`infra/`)
 
-Shared Podman Compose setup for running **OpenBao** (`quay.io/openbao/openbao:2`), **PostgreSQL** (`postgres:17-alpine`), **NATS JetStream** (`nats:2-scratch`), the microservices (`identity`, `smiths`, `materials`, `commissions`), the Microfrontend Staff Console (**`web`** Host App Shell + **`mf-inventory`** + **`mf-workforce`** + Go+WASM **`mf-commerce`** remotes on rootless Rust `joseluisq/static-web-server:3.0.0-beta.6`, `:8080`, ~9.8–17.2 MB each), and the single-origin **Caddy Edge Gateway** (`http://localhost:8080`).
+Shared Podman Compose setup for running **OpenBao** (`quay.io/openbao/openbao:2`), **PostgreSQL** (`postgres:17-alpine`), **NATS JetStream** (`nats:2-scratch`), the microservices (`identity`, `smiths`, `materials`, `commissions`), the Microfrontend Staff Console (**`web`** Host App Shell + **`mf-inventory`** + **`mf-workforce`** + Go+WASM **`mf-commerce`** remotes on rootless Rust `joseluisq/static-web-server:3.0.0-beta.6`, `:8080`, ~9.8–17.2 MB each), and the single-origin **Rust Edge Gateway & Lean BFF** (`rivendell-forge-gateway`, `http://localhost:8080`, 7.58 MB `distroless`).
 
 ## Quickstart
 
@@ -80,6 +80,7 @@ On startup, the one-shot `openbao-init` container auto-initializes and unseals O
 | `smiths` | `secret/forge/smiths` | `smiths-policy` | `db_password` |
 | `materials` | `secret/forge/materials` | `materials-policy` | `db_password` |
 | `commissions` | `secret/forge/commissions` | `commissions-policy` | `db_password` |
+| `gateway` | `secret/forge/gateway` | `gateway-policy` | `session_key` (32-byte AES-256-GCM BFF cookie key) |
 
 > **Why `openbao` mounts `/run/secrets-hold/*:ro`:** In Linux/Podman, a named `tmpfs` volume is unmounted (and wiped) if its active mount count reaches `0`. Holding a read-only reference on the long-lived `openbao` container keeps all five `tmpfs` volumes mounted after one-shot `openbao-init` exits and across individual service restarts (e.g., `podman-compose restart identity`).
 
@@ -91,6 +92,7 @@ Each service ships its own `config/default.yaml` (baked into `/etc/forge/default
 - `infra/config/smiths.yaml`
 - `infra/config/materials.yaml`
 - `infra/config/commissions.yaml`
+- `infra/config/gateway.yaml`
 
 Secrets are never placed in YAML files; they are injected exclusively via `*_FILE` environment variables pointing to `/run/secrets/*`.
 
@@ -142,6 +144,7 @@ Application services (`identity`, `smiths`, `materials`, `commissions`) configur
 - `infra/logs/smiths-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/materials-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/commissions-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
+- `infra/logs/gateway-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 
 Infrastructure containers (`openbao`, `openbao-init`, `postgres`, `nats`, `otel-lgtm` when enabled, `web`, `gateway`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
 

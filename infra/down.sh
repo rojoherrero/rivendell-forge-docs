@@ -66,7 +66,8 @@ if [[ "${RESET}" == "1" ]]; then
     rivendell-forge_secrets_identity \
     rivendell-forge_secrets_smiths \
     rivendell-forge_secrets_materials \
-    rivendell-forge_secrets_commissions >/dev/null 2>&1 || true
+    rivendell-forge_secrets_commissions \
+    rivendell-forge_secrets_gateway >/dev/null 2>&1 || true
 fi
 
 echo "[forge] Stack stopped."

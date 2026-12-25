@@ -18,7 +18,7 @@ umask 077
 export BAO_ADDR="${BAO_ADDR:-http://openbao:8200}"
 BOOTSTRAP_FILE="/openbao/file/.bootstrap"
 WORK_DIR="/tmp/openbao-init-work"
-SERVICES="postgres identity smiths materials commissions"
+SERVICES="postgres identity smiths materials commissions gateway"
 
 cleanup() {
   rm -rf "$WORK_DIR" /tmp/openbao-agent
@@ -43,6 +43,11 @@ wait_for_openbao() {
 random_password() {
   # 24 random bytes -> 32 URL-safe base64 characters (192 bits of entropy)
   head -c 24 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'
+}
+
+random_session_key() {
+  # 32 random bytes -> standard base64 (256-bit AES-256-GCM key for BFF cookies)
+  head -c 32 /dev/urandom | base64 | tr -d '\n'
 }
 
 generate_ed25519_pem() {
@@ -170,6 +175,13 @@ if ! bao kv get secret/forge/commissions >/dev/null 2>&1; then
     "db_password=@${WORK_DIR}/commissions_db_password" >/dev/null
 fi
 
+if ! bao kv get secret/forge/gateway >/dev/null 2>&1; then
+  echo "[openbao-init] Seeding gateway AES-256-GCM session key..."
+  random_session_key > "$WORK_DIR/gateway_session_key"
+  bao kv put secret/forge/gateway \
+    "session_key=@${WORK_DIR}/gateway_session_key" >/dev/null
+fi
+
 # Render per-service secrets into isolated tmpfs volumes using one-shot OpenBao Agent
 echo "[openbao-init] Rendering per-service secrets via one-shot OpenBao Agent..."
 for svc in $SERVICES; do
@@ -192,7 +204,7 @@ chown 70:70 \
   /secrets/postgres/smiths_db_password \
   /secrets/postgres/materials_db_password \
   /secrets/postgres/commissions_db_password
-chmod 0400 /secrets/postgres/* /secrets/identity/* /secrets/smiths/* /secrets/materials/* /secrets/commissions/*
+chmod 0400 /secrets/postgres/* /secrets/identity/* /secrets/smiths/* /secrets/materials/* /secrets/commissions/* /secrets/gateway/*
 
 unset BAO_TOKEN
 echo "[openbao-init] Vault unsealed and per-service secrets rendered cleanly."

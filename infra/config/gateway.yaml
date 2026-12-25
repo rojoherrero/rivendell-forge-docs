@@ -1,0 +1,29 @@
+# Compose environment overlay for rivendell-forge-gateway (Rust Edge Gateway + Lean BFF)
+# Layered on top of the service's baked-in /etc/forge/default.yaml (ADR 0011 & ADR 0014).
+
+server:
+  port: 8080
+  trust_proxy_headers: false
+
+upstreams:
+  identity: http://identity:8081
+  smiths: http://smiths:8082
+  materials: http://materials:8083
+  commissions: http://commissions:8084
+  web: http://web:8080
+  mf_inventory: http://mf-inventory:8080
+  mf_workforce: http://mf-workforce:8080
+  mf_commerce: http://mf-commerce:8080
+
+auth:
+  jwks_url: http://identity:8081/.well-known/jwks.json
+
+session:
+  cookie_secure: false
+
+csrf:
+  allowed_origins:
+    - http://localhost:8080
+
+logging:
+  dir: /var/log/forge

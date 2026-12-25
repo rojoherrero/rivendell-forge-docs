@@ -217,3 +217,25 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 - **ESM rejection caching on retry:** Browser dynamic `import("/mf/commerce/entry.js")` caches a rejected module load (e.g., `502` when a remote container is down). Wrapping `<ImperativeRemoteMount>` in `<ImperativeRemoteRoute>` with a `?retry=<attempt>` cache-buster guarantees clicking **Retry Module** recovers cleanly once `mf-commerce` restarts.
 - **Backdrop click propagation with delegated events:** When delegating `click` events on a container holding modals/drawers, a naive `target.closest("[data-action]")` walks past the dialog body into the backdrop's `close-modals` handler. Respecting `data-stop-propagation="true"` during the ancestor walk keeps modal/drawer clicks strictly scoped.
 - **Content-hashed WASM assets + `no-cache` entrypoint:** Hashing `commerce-<hash>.wasm`, `commerce-<hash>.css`, and `wasm_exec-<hash>.js` into `dist/entry.js` (`no-cache`) lets `sws.toml` serve `.wasm` with `Content-Type: application/wasm` and `Cache-Control: public, max-age=31536000, immutable` while independent remote deploys take effect immediately.
+
+
+---
+
+## Slice 9 — Unified Rust Edge Gateway & Lean BFF (2026-12-25)
+
+### Quantitative Outcomes
+
+| Repo | Role | Runtime | OCI Image / RAM | Unit Tests | Coverage | Max File |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `rivendell-forge-gateway` | Unified Edge Gateway + Token-Handler BFF (`:8080`, Rust) | `distroless/static-debian12:nonroot` (static `musl`) | **7.58 MB** / **3.2 MB** | **19/19** | **86.74%** lines | **286 LOC** |
+| `rivendell-forge-web` | Host App Shell (cookie BFF `/bff/auth/*` + `/bff/health`) | `static-web-server:3.0.0-beta.6` (rootless) | **9.85 MB** / **9.9 MB** | **19/19** | **96.67%** lines | **231 LOC** |
+
+### What Worked Really Well
+- **Ultra-lean Rust perimeter:** Replacing `caddy:2-alpine` (~47 MB image / ~30 MB RAM) with our static `musl` Rust Edge Gateway + BFF dropped the perimeter to **7.58 MB** on disk and **3.2 MB** RSS RAM while adding AES-256-GCM `HttpOnly` cookies, Defense-in-Depth Ed25519 JWKS verification, single-flight refresh, stateless CSRF, per-IP rate limiting, `/bff/health`, and pure-Rust OTel OTLP/HTTP root tracing.
+- **Zero MFE remote rewrites:** Because `mf-inventory`, `mf-workforce`, and Go+WASM `mf-commerce` already route all API traffic through `forge_shell/api` and `ForgeShellBridge.authorizedFetch`, eliminating browser `sessionStorage` tokens required editing only the Host App Shell (`rivendell-forge-web`) — all 3 remotes worked unmodified.
+- **Dual-client compatibility:** Browser sessions use `HttpOnly` AEAD cookies + `X-Forge-CSRF: 1` via `/bff/auth/*`, while Bruno & future Slice 13 Android clients continue using `Authorization: Bearer <jwt>` via `/v1/auth/*` with zero CSRF friction and real edge JWKS protection.
+
+### Pitfalls & Learnings
+- **Stateless cookie refresh straggler race:** In-flight single-flight locking alone isn't enough for stateless encrypted cookies — a parallel browser request arriving 100 ms after refresh completes (before `Set-Cookie` applies) still carries the old refresh token and trips `identity`'s reuse detector. Adding a 15-second rotated-token grace cache keyed by `SHA-256(old_refresh_token)` (evicted immediately on logout) eliminates false revocations cleanly.
+- **Streaming reverse proxy with `reqwest`:** Disabling `reqwest`'s `gzip`/`brotli`/`deflate` features and streaming `bytes_stream()` via `Body::from_stream` preserves `static-web-server`'s `Content-Encoding` and streams large `.wasm` files with constant memory.
+- **Axum 0.8 `ConnectInfo` extraction:** Optional `ConnectInfo<SocketAddr>` is extracted via `Option<Extension<ConnectInfo<SocketAddr>>>` (or `req.extensions().get::<ConnectInfo<SocketAddr>>()`), keeping both real TCP `into_make_service_with_connect_info` and `tower::ServiceExt::oneshot` unit tests working cleanly.

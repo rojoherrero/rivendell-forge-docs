@@ -1,6 +1,6 @@
 # Slice 9 Spec — Unified Rust Edge Gateway & Lean BFF (`rivendell-forge-gateway`)
 
-> **Status:** In Progress *(Decisions locked in [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md))*  
+> **Status:** Implemented (2026-12-25) *(Decisions locked in [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md))*  
 > **Depends on:** [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md), [ADR 0013](../docs/adr/0013-microfrontends-architecture.md), [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md).
 
 ---
@@ -111,10 +111,10 @@
 
 ## 6. Acceptance Criteria
 
-- [ ] `rivendell-forge-gateway` passes `make fmt`, `make lint` (`clippy -D warnings`), `make test`, `make coverage` (**≥ 80%** pure prod line coverage, every file **≤ 350 LOC**, zero infra/OTel imports in `domain/`/`app/`), and builds a minimal non-root static `musl` OCI image (`make build-image`, `--healthcheck`).
-- [ ] `rivendell-forge-web` passes `make typecheck`, `make lint`, `make coverage` (**≥ 95%** lines), `make build`, and `make build-image` with zero `sessionStorage` token usage.
-- [ ] `rivendell-forge-docs/infra/` wires OpenBao (`secret/forge/gateway` → `secrets_gateway` `tmpfs` `0400`), `infra/config/gateway.yaml`, and `compose.yml` (removing `caddy:2-alpine` & `infra/caddy/`).
-- [ ] Live full-stack E2E (`infra/up.sh --observability`) verifies:
+- [x] `rivendell-forge-gateway` passes `make fmt`, `make lint` (`clippy -D warnings`), `make test`, `make coverage` (**86.74%** pure prod line coverage, 19/19 tests, max source file **286 LOC**, zero infra/OTel imports in `domain/`/`app/`), and builds a minimal non-root static `musl` OCI image (**7.58 MB**, **3.2 MB** live RAM, `--healthcheck`).
+- [x] `rivendell-forge-web` passes `make typecheck`, `make lint`, `make coverage` (**96.67%** lines, 19/19 tests), `make build`, and `make build-image` with zero `sessionStorage` token usage.
+- [x] `rivendell-forge-docs/infra/` wires OpenBao (`secret/forge/gateway` → `secrets_gateway` `tmpfs` `0400`), `infra/config/gateway.yaml`, and `compose.yml` (removing `caddy:2-alpine` & `infra/caddy/`).
+- [x] Live full-stack E2E (`infra/up.sh --observability --reset` + `infra/up.sh --no-build`) verifies:
   - Missing/expired/tampered JWT on `/v1/smiths`, `/v1/materials`, `/v1/commissions`, `/v1/auth/me` fails fast at `:8080` with `401` `{code, message, request_id}` without hitting downstream services.
   - Browser BFF login (`POST /bff/auth/login`) sets `HttpOnly; SameSite=Lax` `forge_session` cookie with zero raw tokens in JSON; `GET /bff/auth/session`, `/v1/smiths`, `/v1/materials`, `/v1/commissions`, and `/bff/health` work via cookie; CSRF check rejects cookie `POST` missing `X-Forge-CSRF: 1` with `403`; `POST /bff/auth/logout` revokes refresh token and clears cookie.
   - Direct Bearer JWT requests (Bruno / future Android) continue working end-to-end on `/v1/auth/login` → `/v1/*` with zero CSRF friction.

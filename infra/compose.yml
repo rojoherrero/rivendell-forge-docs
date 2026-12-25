@@ -23,6 +23,7 @@ services:
       - secrets_smiths:/run/secrets-hold/smiths:ro
       - secrets_materials:/run/secrets-hold/materials:ro
       - secrets_commissions:/run/secrets-hold/commissions:ro
+      - secrets_gateway:/run/secrets-hold/gateway:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:8200/v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200'"]
       interval: 2s
@@ -52,6 +53,7 @@ services:
       - secrets_smiths:/secrets/smiths
       - secrets_materials:/secrets/materials
       - secrets_commissions:/secrets/commissions
+      - secrets_gateway:/secrets/gateway
     depends_on:
       openbao:
         condition: service_healthy
@@ -356,19 +358,27 @@ services:
         max-size: 10mb
 
   gateway:
-    image: docker.io/library/caddy:2-alpine
+    build:
+      context: ../../rivendell-forge-gateway
+      dockerfile: Containerfile
+      network: host
     restart: unless-stopped
+    userns_mode: keep-id:uid=65532,gid=65532
     environment:
-      OTEL_SERVICE_NAME: rivendell-forge-gateway
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${GATEWAY_OTEL_ENDPOINT:-}
+      CONFIG_FILE: /etc/forge/config.yaml
+      SESSION_KEY_FILE: /run/secrets/session_key
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
       OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
     ports:
       - "8080:8080"
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
-      - ./caddy/${CADDY_TRACING_SNIPPET:-tracing.disabled.caddy}:/etc/caddy/tracing.caddy:ro,z
+      - ./config/gateway.yaml:/etc/forge/config.yaml:ro,z
+      - secrets_gateway:/run/secrets:ro
+      - ./logs:/var/log/forge:z
     depends_on:
+      openbao-init:
+        condition: service_completed_successfully
       identity:
         condition: service_healthy
       smiths:
@@ -385,13 +395,13 @@ services:
         condition: service_started
       mf-commerce:
         condition: service_started
+    healthcheck:
+      test: ["CMD", "/gateway", "--healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     networks:
       - rivendell_forge
-    logging:
-      driver: k8s-file
-      options:
-        path: ${COMPOSE_PROJECT_DIR}/logs/gateway.log
-        max-size: 10mb
 
 volumes:
   openbao_data:
@@ -423,6 +433,12 @@ volumes:
       device: tmpfs
       o: size=1m,noexec,nosuid,nodev
   secrets_commissions:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_gateway:
     driver: local
     driver_opts:
       type: tmpfs

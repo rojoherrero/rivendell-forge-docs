@@ -76,19 +76,16 @@ if [[ "${RESET}" == "1" ]]; then
     rivendell-forge_secrets_identity \
     rivendell-forge_secrets_smiths \
     rivendell-forge_secrets_materials \
-    rivendell-forge_secrets_commissions >/dev/null 2>&1 || true
+    rivendell-forge_secrets_commissions \
+    rivendell-forge_secrets_gateway >/dev/null 2>&1 || true
 fi
 
 PROFILE_ARGS=()
 if [[ "${OBSERVABILITY}" == "1" ]]; then
   PROFILE_ARGS=(--profile observability)
   export OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-lgtm:4318}"
-  export GATEWAY_OTEL_ENDPOINT="${GATEWAY_OTEL_ENDPOINT:-http://otel-lgtm:4318}"
-  export CADDY_TRACING_SNIPPET="tracing.enabled.caddy"
 else
   export OTEL_EXPORTER_OTLP_ENDPOINT=""
-  export GATEWAY_OTEL_ENDPOINT=""
-  export CADDY_TRACING_SNIPPET="tracing.disabled.caddy"
 fi
 
 if [[ "${BUILD}" == "1" ]]; then

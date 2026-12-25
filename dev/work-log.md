@@ -134,3 +134,18 @@
 - Verified full-stack boot via `infra/up.sh` on `http://localhost:8080`: all 4 `/health/*` endpoints `200`, `/mf/commerce/entry.js` `200` (`no-cache`), `/mf/commerce/assets/commerce-*.wasm` `200` (`application/wasm`, `immutable`, valid `0061736d` magic bytes), missing asset `404`, `/mf/commerce/readyz` `200`.
 - Smoke-tested the live compiled Go WASM binary in Node 22 against `http://localhost:8080` authenticated as Elrond (`WASM_RENDER_OK bytes=6525`, `WASM_UNMOUNT_OK`).
 - Verified failure isolation: stopping `rivendell-forge_mf-commerce_1` returns `502` on `/mf/commerce/entry.js` while `/`, `/mf/inventory/*`, and `/mf/workforce/*` stay `200`; restarting restores `200` immediately with zero Host rebuild.
+
+
+---
+
+## 2026-12-25 — Slice 9 Complete: Unified Rust Edge Gateway & Lean BFF (`rivendell-forge-gateway`)
+
+### Summary of Changes
+- **Architecture & Spec:** Authored & accepted `docs/adr/0014-edge-gateway-and-lean-bff.md`, `specs/009-edge-gateway-bff.md`, and `dev/bff-tls-and-performance-notes.md`.
+- **New Polyrepo `rivendell-forge-gateway` (Rust):** Implemented unified Edge Gateway + Token-Handler BFF (`axum` + `reqwest`/`rustls` + `aes-gcm` + `jsonwebtoken` + OTel 0.33) — **86.74%** pure prod line coverage (19/19 tests), `clippy -D warnings` clean, max file **286 LOC**, **7.58 MB** `distroless` static `musl` OCI image (**3.2 MB** live RAM).
+- **Infra & OpenBao (`infra/`):** Added `infra/openbao/{policies,agent}/gateway.hcl`, seeded 32-byte `secret/forge/gateway` (`session_key`) in `infra/openbao/init.sh`, added `infra/config/gateway.yaml` + `secrets_gateway` `tmpfs` volume, replaced `caddy:2-alpine` with `rivendell-forge-gateway` in `infra/compose.yml`, updated `infra/up.sh` & `infra/down.sh`, and removed obsolete `infra/caddy/`.
+- **Host App Shell (`rivendell-forge-web`):** Migrated `client.ts`, `AuthContext.tsx`, and `Layout.tsx` to `/bff/auth/*`, `X-Forge-CSRF: 1`, and `/bff/health` (**96.67%** lines, 19/19 tests, zero `sessionStorage` tokens, zero changes to any MFE remote).
+
+### Verification
+- Full-stack E2E (`infra/up.sh --observability --reset`) verified on `http://localhost:8080`:
+  - `/healthz`, `/readyz`, `/bff/health` (`all 4 services: true`), fail-fast `401` on protected `/v1/*` for missing/tampered tokens, `HttpOnly` AEAD cookie login/session/logout, CSRF `403`/`201`, direct Bearer `201` (no CSRF), MFE streaming & `.wasm` `immutable` + `application/wasm` headers, `429` rate limiting on `/v1/auth/login`, `0400` OpenBao `session_key` isolation, Grafana Tempo root traces (`rivendell-forge-gateway`, 0 `/healthz`/`/readyz` spans), and clean default no-op mode (`infra/up.sh --no-build`).
