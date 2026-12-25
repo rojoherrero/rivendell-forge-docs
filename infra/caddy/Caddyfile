@@ -66,6 +66,10 @@
 		reverse_proxy mf-workforce:8080
 	}
 
+	handle_path /mf/commerce/* {
+		reverse_proxy mf-commerce:8080
+	}
+
 	handle {
 		reverse_proxy web:8080
 	}

@@ -115,3 +115,22 @@
   - Live Go `otelgrpc` → Swift `:9093` `CheckAvailability`, `ReserveMaterials`, `ConsumeReservation`, and `ReleaseReservation` across happy path (`submit → check → approve → start → complete`), cancel path (`cancel → release`), TTL expiry path (`materials_expired → re-approve v2`), and deactivated smith warning (`assigned_smith_active: false`, `/start` `409 Conflict`).
   - **Tempo:** Verified unified 7-span distributed traces spanning `rivendell-forge-gateway` → `rivendell-forge-commissions` (HTTP + `otelgrpc` + outbox) → `rivendell-forge-materials` (`GRPCTracingInterceptor` `:9093` + outbox) → NATS JetStream → `commissions` `CONSUMER` span, with **0** `/healthz`/`/readyz` spans.
   - **Loki & JSONL:** Verified correlated OTLP structured logs by `trace_id` metadata matching `infra/logs/commissions-2026-12-24.log`, `0400` `secrets_commissions` isolation, and clean default no-op mode (`./infra/up.sh --no-build`).
+
+
+---
+
+## 2026-12-25 — Slice 8.2 Complete: Go + WebAssembly Commerce MFE (`rivendell-forge-mf-commerce`) & App Shell Wiring
+
+### Summary of Changes
+- **Go + WebAssembly Commerce MFE (`rivendell-forge-mf-commerce`):**
+  - Built zero-dependency Go 1.27 + WASM microfrontend (`GOOS=js GOARCH=wasm`) with pure-Go hexagonal core (`internal/domain/`, `internal/api/`, `internal/ui/` using XSS-safe `html/template`) and thin `syscall/js` bridge/DOM adapter (`internal/wasm/`, `cmd/commerce/`), achieving **97.3%** statement coverage and max file **305 LOC**.
+  - Packaged on rootless Rust `joseluisq/static-web-server:3.0.0-beta.6` (`sws.toml`, **17.2 MB** OCI image, `no-cache` on `/entry.js`, `immutable` + `application/wasm` on content-hashed `/assets/commerce-<hash>.wasm`, `commerce-<hash>.css`, `wasm_exec-<hash>.js`).
+- **App Shell & Gateway Wiring (`rivendell-forge-web`, `infra/`):**
+  - Added `<ImperativeRemoteRoute>` (with `?retry=<attempt>` recovery), `/commissions` route, sidebar nav link, and live **Commissions (Go)** health dot (`/health/commissions`) in `rivendell-forge-web` (**95.93%** lines, **23/23** tests, **9.85 MB** SWS v3 image).
+  - Wired `/mf/commerce/*` → `mf-commerce:8080` in `infra/caddy/Caddyfile` and added `mf-commerce` to `infra/compose.yml`.
+- **Documentation Closeout:** Marked Slice 8 complete in `dev/roadmap.md`, `specs/008-commissions-service.md`, `README.md`, `infra/README.md`, and appended Slice 8 learnings to `docs/retrospectives.md`.
+
+### Verification
+- Verified full-stack boot via `infra/up.sh` on `http://localhost:8080`: all 4 `/health/*` endpoints `200`, `/mf/commerce/entry.js` `200` (`no-cache`), `/mf/commerce/assets/commerce-*.wasm` `200` (`application/wasm`, `immutable`, valid `0061736d` magic bytes), missing asset `404`, `/mf/commerce/readyz` `200`.
+- Smoke-tested the live compiled Go WASM binary in Node 22 against `http://localhost:8080` authenticated as Elrond (`WASM_RENDER_OK bytes=6525`, `WASM_UNMOUNT_OK`).
+- Verified failure isolation: stopping `rivendell-forge_mf-commerce_1` returns `502` on `/mf/commerce/entry.js` while `/`, `/mf/inventory/*`, and `/mf/workforce/*` stay `200`; restarting restores `200` immediately with zero Host rebuild.

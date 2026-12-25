@@ -194,3 +194,26 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 - **`bundleAllCSS: true` + standalone dev CSS in `@module-federation/vite`:** Leaving `bundleAllCSS` unset skips remote CSS injection completely, whereas `bundleAllCSS: true` bundles *every* CSS asset referenced by `index.html` into each exposed module. Guarding `src/dev/standalone.css` behind `if (import.meta.env.MODE === "standalone") void import("./standalone.css")` tree-shakes standalone Preflight CSS out of production builds so remotes inject only a single Preflight-free Tailwind v4 utility chunk.
 - **SWS v3 `page-fallback` applies to `GET` (not `HEAD`):** Probing SPA routes with `curl -sI` (`HEAD`) returns `404`, while `GET` with `Accept: text/html` serves `/public/index.html` (`200 OK`, `no-cache`) and missing non-HTML assets still return real `404`.
 - **Verifying shared Host singleton chunks:** Inspecting Host `index.html` vs. `/remoteEntry.js` confirmed Rollup emitted identical hashed ESM URLs for `auth`, `toast`, `api`, `ui`, and `bridge`, guaranteeing one browser module instance for `AuthContext` and `accessTokenMemory`.
+
+
+---
+
+## Slice 8 — Commissions Service & First Go + WebAssembly MFE (2026-12-24 – 2026-12-25)
+
+### Quantitative Outcomes
+
+| Repo | Role | Runtime | OCI Image | Coverage | Max File |
+| --- | --- | --- | ---: | ---: | ---: |
+| `rivendell-forge-commissions` | Commissions Service (`:8084`, Go + gRPC client + JetStream) | `distroless/static-debian12:nonroot` | **26.4 MB** | **80.1%** stmts | **273 LOC** |
+| `rivendell-forge-mf-commerce` | Commerce MFE Remote (`/mf/commerce/*`, Go 1.27 + WASM) | `static-web-server:3.0.0-beta.6` (rootless) | **17.2 MB** | **97.3%** stmts | **305 LOC** |
+| `rivendell-forge-web` | Host App Shell (`/commissions` `<ImperativeRemoteRoute>` + health dot) | `static-web-server:3.0.0-beta.6` (rootless) | **9.85 MB** | **95.93%** lines (23/23) | **262 LOC** |
+
+### What Worked Really Well
+- **Pure-Go core + thin `syscall/js` WASM adapter:** Keeping domain permissions, validation, REST client (`Transport` port DIP), state controller, `html/template` XSS-safe rendering, and event dispatch 100% platform-independent allowed native `go test -race` to achieve **97.3%** statement coverage in ~1s with zero browser or Node toolchain required in `rivendell-forge-mf-commerce`.
+- **Zero-React `ForgeShellBridge` validation:** Slice 7's `<ImperativeRemoteMount>` + `authorizedFetch` worked on the first try with a non-React **Go + WebAssembly** remote — sharing the Host's single-flight `401` refresh lock, auth snapshot subscription, toasts, and TanStack Query invalidation (`["materials"]`, `["material-reservations"]`) without exposing tokens to WASM.
+- **First live internal gRPC + distributed trace waterfall:** `rivendell-forge-commissions` (`otelgrpc`) calling `rivendell-forge-materials` (`GRPCTracingInterceptor` `:9093`) produced unified 7-span Tempo waterfalls (`gateway → commissions → materials gRPC → NATS → commissions`) on the first E2E boot.
+
+### Pitfalls & Learnings
+- **ESM rejection caching on retry:** Browser dynamic `import("/mf/commerce/entry.js")` caches a rejected module load (e.g., `502` when a remote container is down). Wrapping `<ImperativeRemoteMount>` in `<ImperativeRemoteRoute>` with a `?retry=<attempt>` cache-buster guarantees clicking **Retry Module** recovers cleanly once `mf-commerce` restarts.
+- **Backdrop click propagation with delegated events:** When delegating `click` events on a container holding modals/drawers, a naive `target.closest("[data-action]")` walks past the dialog body into the backdrop's `close-modals` handler. Respecting `data-stop-propagation="true"` during the ancestor walk keeps modal/drawer clicks strictly scoped.
+- **Content-hashed WASM assets + `no-cache` entrypoint:** Hashing `commerce-<hash>.wasm`, `commerce-<hash>.css`, and `wasm_exec-<hash>.js` into `dist/entry.js` (`no-cache`) lets `sws.toml` serve `.wasm` with `Content-Type: application/wasm` and `Cache-Control: public, max-age=31536000, immutable` while independent remote deploys take effect immediately.

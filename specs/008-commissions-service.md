@@ -1,6 +1,6 @@
 # Slice 8 Spec — Commissions Service (`rivendell-forge-commissions`, Go)
 
-> **Status:** Slice 8.1 Complete (Backend, Contracts, Infra & Live E2E Verified — 2026-12-24); Slice 8.2 Go+WASM MFE Pending  
+> **Status:** Implemented (Slice 8.1 Backend Verified 2026-12-24; Slice 8.2 Go+WASM MFE Verified 2026-12-25)  
 > **Depends on:** [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md).
 
 ---
@@ -104,7 +104,7 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
 - [x] `proto/forge/commissions/v1/events.proto` passes `buf lint` and `openapi/commissions-v1.yaml` + `bruno/commissions-v1/` are frozen in `rivendell-forge-docs`.
 - [x] `rivendell-forge-commissions` passes `make vet`, `make test` (`-race`), `make coverage` (**80.1%** statements, all hand-written Go files ≤ 273 LOC, zero infra/OTel imports in `domain/`/`app/`), Vault-free & LGTM-free `make test-integration`, and minimal non-root OCI `make build-image` (26.4 MB).
 - [x] `rivendell-forge-docs/infra/` wires OpenBao (`secrets_commissions`), Postgres (`commissions` schema/user), Caddy (`/v1/commissions*`, `/health/commissions`), and Compose cleanly (`compose.yml` + `compose.test.yml`).
-- [ ] *(Slice 8.2)* Staff Commissions UI (`/commissions` workflow views) is implemented directly as a **Go + WebAssembly** Microfrontend remote (`rivendell-forge-mf-commerce`) via Slice 7's `ForgeShellBridge` + `<ImperativeRemoteMount>` wired into `rivendell-forge-web` App Shell + live **Commissions (Go)** health dot.
+- [x] *(Slice 8.2)* Staff Commissions UI (`/commissions` workflow views) is implemented directly as a **Go + WebAssembly** Microfrontend remote (`rivendell-forge-mf-commerce`, **97.3%** statement coverage, ≤ 305 LOC/file, 17.2 MB rootless `static-web-server:3.0.0-beta.6` image) via Slice 7's `ForgeShellBridge` + `<ImperativeRemoteMount>` wired into `rivendell-forge-web` App Shell (**95.93%** lines, 23/23 tests) + live **Commissions (Go)** health dot and verified live on `http://localhost:8080`.
 - [x] Full-stack E2E (`infra/up.sh --observability`) verifies:
   - Unified Grafana Tempo trace spanning `rivendell-forge-gateway` → `rivendell-forge-commissions` (HTTP + `otelgrpc` client) → `rivendell-forge-materials` (`GRPCTracingInterceptor` `:9093` + outbox) → NATS JetStream → `commissions` consumer.
   - `FORGE_SMITHS` automatic `smith_projections` hydration, full `submit → approve (Reserve) → assign → start (Consume) → complete` flow, `cancel (Release)` flow, TTL expiry (`materials_expired → re-approve v2`) flow, and deactivated smith warning (`assigned_smith_active: false`, `/start` `409`).
