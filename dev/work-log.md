@@ -149,3 +149,14 @@
 ### Verification
 - Full-stack E2E (`infra/up.sh --observability --reset`) verified on `http://localhost:8080`:
   - `/healthz`, `/readyz`, `/bff/health` (`all 4 services: true`), fail-fast `401` on protected `/v1/*` for missing/tampered tokens, `HttpOnly` AEAD cookie login/session/logout, CSRF `403`/`201`, direct Bearer `201` (no CSRF), MFE streaming & `.wasm` `immutable` + `application/wasm` headers, `429` rate limiting on `/v1/auth/login`, `0400` OpenBao `session_key` isolation, Grafana Tempo root traces (`rivendell-forge-gateway`, 0 `/healthz`/`/readyz` spans), and clean default no-op mode (`infra/up.sh --no-build`).
+
+
+---
+
+## 2026-12-25 — Architecture Decision: Freeze Swift & Schedule `materials` Rewrite (ADR 0015)
+
+### Summary of Changes
+- **ADR 0015 (`docs/adr/0015-consolidate-backend-to-go-and-rust.md`):** Accepted architectural decision consolidating backend microservices on **Go and Rust**, freezing Swift adoption immediately, superseding `ADR 0010`, and amending `ADR 0008`.
+- **Policy & Roadmap Alignment:**
+  - Marked `docs/adr/0010-swift-service-stack-and-testing.md` as superseded and updated `docs/adr/README.md`, `AGENTS.md`, `README.md`, and `rivendell-forge-materials/AGENTS.md` with the Swift freeze notice.
+  - Updated `dev/roadmap.md` and `README.md` to exclude Swift from `treasury` (Slice 13) and `procurement` (Slice 15), skip deep Swift refactoring of `materials` in Slice 10, schedule **Slice 11 — Rewrite `rivendell-forge-materials` in Rust or Go (Retire Swift)** (target language TBD), and renumber subsequent upcoming slices (Slices 12–16).

@@ -1,6 +1,6 @@
 # ADR 0010: Swift Service Baseline Stack and Testing Strategy
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0015](0015-consolidate-backend-to-go-and-rust.md) (Swift frozen on 2026-12-25; `rivendell-forge-materials` maintenance-only pending Rust/Go rewrite)
 - **Date:** 2026-12-13
 
 ## Context

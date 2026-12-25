@@ -24,7 +24,7 @@ flowchart LR
 | Area | Decision | Reference |
 | --- | --- | --- |
 | **Repo topology** | Polyrepo (`rivendell-forge-docs` + 1 repo per service) | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md) |
-| **Languages** | **Go, Rust, and Swift** for backend services (`identity` in Go, `smiths` in Rust, `materials` in Swift; future backend services stick to these three) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0010](../docs/adr/0010-swift-service-stack-and-testing.md) |
+| **Languages** | **Go and Rust** for backend services (`identity` & `commissions` in Go; `smiths` & `gateway` in Rust; Swift **frozen** per ADR 0015 — `materials` scheduled for rewrite in Rust or Go) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0015](../docs/adr/0015-consolidate-backend-to-go-and-rust.md) |
 | **Message broker** | NATS JetStream (non-JVM) | [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md) |
 | **Async contracts** | Protobuf via Buf in `proto/`, local `buf generate` per service | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md) |
 | **HTTP & Internal RPC** | REST/JSON + OpenAPI (`openapi/`) for external APIs; gRPC + Protobuf (`proto/`) for shallow internal sync RPC (starting with `materials` in Swift) | [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md) |
@@ -36,7 +36,7 @@ flowchart LR
 | **Service internals** | Pragmatic Hexagonal (Ports & Adapters) + `UnitOfWork` port (Go closure / Rust `TxScope`) | [ADR 0005](../docs/adr/0005-service-internal-architecture.md) |
 | **Go stack & tests** | Stdlib `net/http` + `log/slog`, `pgx/v5` + `sqlc`, embedded `goose`, unit fakes + Compose integration tests (Testcontainers later) | [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md) |
 | **Rust stack & tests** | `tokio` + `axum` + `tracing` (JSON), `sqlx` (runtime + `migrate!`, `rustls`), `async-nats` + `prost` (`buf`), unit fakes + `#[ignore]` integration tests + `clippy -D warnings` | [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md) |
-| **Swift stack & tests** | Swift 6 (`Hummingbird 2` + `grpc-swift-2` + `swift-service-lifecycle`), `postgres-nio` + embedded SQL migrations, pure SwiftNIO NATS 2.x JetStream producer, `swift-crypto` Ed25519 JWKS, `swift-log` JSON + `LOG_DIR`, unit fakes + gated Compose integration tests | [ADR 0010](../docs/adr/0010-swift-service-stack-and-testing.md) |
+| **Swift stack (frozen)** | **Frozen (maintenance-only)** for legacy `rivendell-forge-materials` (`Hummingbird 2` + `grpc-swift-2` + `postgres-nio`) pending Slice 11 rewrite in Rust or Go; no new Swift modules | [ADR 0010](../docs/adr/0010-swift-service-stack-and-testing.md) *(superseded)*, [ADR 0015](../docs/adr/0015-consolidate-backend-to-go-and-rust.md) |
 | **Web UI & Gateway** | Unified Rust Edge Gateway & Lean Token-Handler BFF (`rivendell-forge-gateway` `:8080`, 7.58 MB `distroless`, AES-256-GCM `HttpOnly` cookies, Ed25519 JWKS AuthN, stateless CSRF, rate limiting, `/bff/health`) + Microfrontend Staff Console: `rivendell-forge-web` App Shell (`@module-federation/vite` Host + `forge_shell/*` SDK + zero-React WASM `ForgeShellBridge`) + independent SHA-256 remotes (`rivendell-forge-mf-inventory`, `rivendell-forge-mf-workforce`, and Go+WASM `rivendell-forge-mf-commerce`), all packaged on rootless Rust `static-web-server:3.0.0-beta.6` (~9.8–17.2 MB) | [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0013](../docs/adr/0013-microfrontends-architecture.md), [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md) |
 | **Config & Secrets** | Per-service `config/default.yaml` + `CONFIG_FILE` overlay → env vars → `*_FILE` secrets rendered by **OpenBao** + one-shot `bao agent` (`exit_after_auth`) into isolated per-service `tmpfs` volumes (Slice 5) | [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md) |
 
@@ -113,27 +113,33 @@ Completed per [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md) & [Spec 
 - [x] Migrated **`rivendell-forge-web`** Host App Shell (**96.67%** lines, 19/19 tests, `AuthContext.tsx` 100%, `Layout.tsx` 99.15%) to `/bff/auth/*`, `/bff/health`, and `X-Forge-CSRF: 1` with zero browser `sessionStorage` tokens and **zero changes** to `mf-inventory`, `mf-workforce`, and `mf-commerce`; removed `infra/caddy/` and verified live full-stack E2E + Grafana Tempo traces + clean default no-op mode
 
 ### Slice 10 — General Review, Refactoring & Quality Hardening
-- [ ] Cross-repo review & refactoring pass (SOLID/SRP, ≤ 350 LOC ceiling, hexagonal boundaries, security, and dependency hygiene) across all backend services (`identity`, `smiths`, `materials`, `commissions`), Staff Console Host & MFE remotes (`web`, `mf-inventory`, `mf-workforce`, `mf-commerce`), upgraded Slice 9 Edge Gateway, and shared `infra/` & contracts
+- [ ] Cross-repo review & refactoring pass (SOLID/SRP, ≤ 350 LOC ceiling, hexagonal boundaries, security, and dependency hygiene) across backend services (`identity`, `smiths`, `commissions`, upgraded Slice 9 `gateway`; skip deep refactoring of frozen Swift `materials` pending Slice 11), Staff Console Host & MFE remotes (`web`, `mf-inventory`, `mf-workforce`, `mf-commerce`), and shared `infra/` & contracts
 - [ ] **UI/UX consistency pass:**
   - Replace side drawers with centered detail modals (starting with **Materials Vault** in `rivendell-forge-mf-inventory` and checking `DrawerShell` usages in `rivendell-forge-web` / `rivendell-forge-mf-workforce` to match the centered two-column modal introduced in `rivendell-forge-mf-commerce`).
   - Reposition the **Forge Services** health status block (`ServiceHealthPill` in `rivendell-forge-web/src/components/Layout.tsx`) so it no longer sits awkwardly in the middle of the Elrond / Staff Console layout (final placement TBD during Slice 10).
-- [ ] Unit/integration test coverage, observability/config parity, and documentation/spec drift cleanup across Slices 5–9 before starting external-facing customer and mobile slices (Slices 11–15)
+- [ ] **Readable Go HTML coverage reports:** Supplement or replace `go tool cover -html` across Go repos (`rivendell-forge-identity`, `rivendell-forge-commissions`, `rivendell-forge-mf-commerce`) with a clean summary-table HTML report (directory/file breakdown + coverage bars, matching Vitest & `llvm-cov` HTML reports) while keeping `coverage/coverage.out` intact for tooling/badges.
+- [ ] Unit/integration test coverage, observability/config parity, and documentation/spec drift cleanup across Slices 5–9 before starting Slice 11 and external-facing customer/mobile slices (Slices 12–16)
 
-### Slice 11 — Patron Self-Registration & Customer Portal (`rivendell-forge-portal`)
+### Slice 11 — Rewrite `rivendell-forge-materials` in Rust or Go (Retire Swift)
+- [ ] Decide target backend language for `rivendell-forge-materials` per [ADR 0015](../docs/adr/0015-consolidate-backend-to-go-and-rust.md): **Rust** (`axum` + `tonic` + `sqlx` + `async-nats`) vs. **Go** (`net/http` + `grpc-go` + `sqlc` + `nats.go`)
+- [ ] Rewrite `rivendell-forge-materials` in-place preserving 100% wire, schema, config, and observability parity (`openapi/materials-v1.yaml` `:8083`, `proto/forge/materials/v1/{service,events}.proto` `:9093`, Postgres `materials` schema & migrations, `FORGE_MATERIALS` Transactional Outbox, Reservation TTL Sweeper, OpenBao `secrets_materials` + `config/default.yaml`, OTel OTLP/HTTP, `distroless/static` OCI image, `make coverage` ≥ 80%, `make test-integration`) with zero changes to `commissions`, `gateway`, `mf-inventory`, or `web`
+- [ ] Verify full-stack E2E (`infra/up.sh --observability`) including `commissions` → `materials` gRPC `:9093` traces, remove Swift toolchain/badge references from docs, and update `specs/004-materials-service.md` & `docs/retrospectives.md`
+
+### Slice 12 — Patron Self-Registration & Customer Portal (`rivendell-forge-portal`)
 - [ ] Add public **`POST /v1/auth/register`** endpoint to `rivendell-forge-identity` (strictly assigning the `patron` role only, Argon2id password hashing, issuing Access + Refresh tokens, emitting `IdentityCreated`) and update `openapi/identity-v1.yaml` + `specs/001-identity-service.md`
 - [ ] Create dedicated customer-facing polyrepo **`rivendell-forge-portal`** (decoupled from internal Staff Console `rivendell-forge-web`), routed through the `:8080` edge gateway, enabling patrons to self-register, sign in, submit commissions, and track order progress
 
-### Slice 12 — Treasury / Billing Service (`treasury`)
-- [ ] Add **Treasury / Billing** domain service (Go, Rust, or Swift) to collect money for commissions: pricing/invoices, deposits & final payments, refunds/voids, payment ledger, NATS integration with `commissions` (e.g. `CommissionQuoted` → `PaymentCollected` / `DepositPaid`), billing views built natively as an MFE remote in the Staff Console, and patron invoice payment in `rivendell-forge-portal`
+### Slice 13 — Treasury / Billing Service (`treasury`)
+- [ ] Add **Treasury / Billing** domain service (Go or Rust) to collect money for commissions: pricing/invoices, deposits & final payments, refunds/voids, payment ledger, NATS integration with `commissions` (e.g. `CommissionQuoted` → `PaymentCollected` / `DepositPaid`), billing views built natively as an MFE remote in the Staff Console, and patron invoice payment in `rivendell-forge-portal`
 
-### Slice 13 — Native Android App (`rivendell-forge-android`)
+### Slice 14 — Native Android App (`rivendell-forge-android`)
 - [ ] Create dedicated native Android polyrepo **`rivendell-forge-android`** (Kotlin + Jetpack Compose + Material 3 styled with the **Dark Elven Twilight Forge** palette + OpenAPI-aligned HTTP client with Keystore-backed refresh-token rotation against the upgraded Slice 9 `:8080` edge gateway)
 - [ ] Implement a **role-aware** mobile experience gated by JWT `roles`: **Patrons** can self-register, submit/track commissions, and pay deposits/invoices; **Smiths** can toggle availability, view assigned commissions, and check Materials Vault stock levels (plus unit & Compose UI tests)
 
-### Slice 14 — Procurement / Suppliers Service (`procurement`)
-- [ ] Add **Procurement** domain service (Go, Rust, or Swift) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders natively via the Inventory/Procurement MFE remote
+### Slice 15 — Procurement / Suppliers Service (`procurement`)
+- [ ] Add **Procurement** domain service (Go or Rust) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders natively via the Inventory/Procurement MFE remote
 
-### Slice 15 — AI Inside the Forge (`lorekeeper`)
+### Slice 16 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ---
@@ -154,7 +160,7 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
 ### Local Contract Mocking & Lightweight Dev Loops *(Logged 2026-12-19 — Future Work)*
 - **Goal:** Avoid building and running all polyglot services during focused single-service or frontend development without introducing mock drift (detailed comparison in [dev/local-mocking-options.md](local-mocking-options.md)).
 - **Candidate options:**
-  - **Frontend-only dev (Slice 7 MFEs / Slice 11 `portal`):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
+  - **Frontend-only dev (Slice 7 MFEs / Slice 12 `portal`):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
   - **Single-service backend dev (starting Slice 8 `commissions` → `materials` gRPC `:9093`):** Opt-in `compose.yml` `--profile mock` using **GripMock** (Go, ~15–30 MB, `.proto` + YAML/JSON stubs) + **Prism** (OpenAPI REST mocks + validation proxy), keeping lightweight real `identity` (Go) for Ed25519 JWT/JWKS.
   - **All-in-one CNCF hub alternative:** **Microcks** (`quay.io/microcks/microcks-uber:latest-native`, ~100–200 MB vs ~400 MB–1 GB JVM) for unified OpenAPI + gRPC (+ optional AsyncAPI/NATS) mocking and contract conformance testing.
 - **Deferred trigger:** Revisit during heavy UI/MFE iteration in Slices 7/11 or when Slice 8 (`commissions`) introduces cross-service gRPC calls.
@@ -167,6 +173,6 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
   - **Option B — Zero-MCP-change Issues + Auto-Add:** Create a GitHub Project in the web UI with **Workflows → Auto-add to project** enabled for `rivendell-forge-*` repos, and drive parent Slice Epics + Sub-issues through the existing `issue_write` / `sub_issue_write` MCP tools.
 - **Hybrid convention to decide:** Keep architectural truth (`docs/adr/`, `specs/`, `proto/`, `openapi/`) in Git, and use GitHub Projects / Issues for live task tracking, wave checklists, and cross-repo progress.
 
-### Readable Go HTML Coverage Reports *(Logged 2026-12-24 — Future Work)*
-- **Problem:** Go's built-in `go tool cover -html` (used by `rivendell-forge-identity` and `rivendell-forge-commissions`) outputs a low-contrast black-background single-dropdown page with no summary table, directory tree, or coverage bars (and renders blank if inline `<script>` is blocked), unlike the modern Vitest (`web`/`mf-*`) and `llvm-cov` (`smiths`/`materials`) HTML reports.
-- **Candidate approaches when pursued:** Supplement or replace `go tool cover -html` in Go `make coverage` targets with a clean summary-table HTML report (e.g., converting `coverage/coverage.out` via `gocov` + `gocov-html`, `gcov2lcov` + `genhtml`, or a small zero-dependency HTML report generator) while keeping `coverage/coverage.out` intact for tooling/CI.
+### Rust Platform / Infra Plane (`identity` Go → Rust) *(Logged 2026-12-25 — Future Idea)*
+- **Idea:** Standardize platform/infrastructure-plane services on **Rust** (`gateway`, `static-web-server`, and potentially `identity`) while keeping business-domain services primarily in **Go** (or mixed Go/Rust).
+- **Status:** Intentionally unscheduled; revisit after **Slice 11** (`materials` rewrite) and **Slice 12** (`POST /v1/auth/register`) to weigh the cohesion benefit against the cost of a second full rewrite.
