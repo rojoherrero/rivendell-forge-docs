@@ -16,8 +16,8 @@
 
 ## 2. Non-Goals
 
-- Edge Gateway replacement or first-layer JWT authentication (deferred to **Slice 11**).
-- Customer-facing Patron Portal (`rivendell-forge-portal`, **Slice 9**).
+- Edge Gateway replacement or first-layer JWT authentication (deferred to **Slice 9**).
+- Customer-facing Patron Portal (`rivendell-forge-portal`, **Slice 11**).
 - Commissions domain UI (`mf-commerce`, **Slice 8**).
 - Browser MSW API mocking (kept in Icebox; remotes use a lean Shell SDK dev harness + `:8080` Vite proxy + Vitest fetch mocks).
 

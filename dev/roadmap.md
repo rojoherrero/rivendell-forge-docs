@@ -107,26 +107,29 @@ Tracked in [dev/slice-8-commissions-plan.md](slice-8-commissions-plan.md) & [spe
 - [x] **Slice 8.1 — Contracts, Infra & Backend (`rivendell-forge-commissions`, Go `:8084`):** Froze Wave 0 contracts (`openapi/commissions-v1.yaml`, `proto/forge/commissions/v1/events.proto`, `bruno/commissions-v1/`), wired `infra/` (OpenBao `secrets_commissions`, Postgres `commissions` schema/user, Caddy `/v1/commissions*` & `/health/commissions`, Compose), implemented **`rivendell-forge-commissions`** (**80.1%** statements, all hand-written files ≤ 273 LOC, 26.4 MB distroless image, `make test-integration` green), and verified live full-stack E2E + unified 7-span Tempo traces (`gateway → commissions → materials gRPC :9093 → NATS → commissions`), Loki OTLP logs, and default no-op mode
 - [ ] **Slice 8.2 — Commerce MFE (`rivendell-forge-mf-commerce`, Go + WebAssembly):** Build Staff Commissions views (`/commissions`) natively in **Go + WebAssembly** via Slice 7's zero-React `<ImperativeRemoteMount>` + `ForgeShellBridge` (`sws.toml` `.wasm` MIME & immutable caching) and wire `/commissions`, `/mf/commerce/*`, and the live **Commissions (Go)** health dot into `rivendell-forge-web` App Shell & Caddy Gateway
 
-### Slice 9 — Patron Self-Registration & Customer Portal (`rivendell-forge-portal`)
+### Slice 9 — Edge Gateway Evolution & First-Layer JWT AuthN *(Planned)*
+Tracked in [dev/slice-9-edge-gateway-plan.md](slice-9-edge-gateway-plan.md):
+- [ ] **Edge Gateway Upgrade & First-Layer JWT AuthN (`Envoy` vs. `xcaddy` vs. `Traefik` vs. Custom Go — TBD at 9.0):** Upgrade the single-origin `:8080` gateway ahead of public patron self-registration, the Customer Portal, and mobile clients with first-layer Ed25519 JWT authentication (whitelisting public `/health/*`, `/.well-known/jwks.json`, `/v1/auth/{register,login,refresh,logout}`, `/mf/*`, and static UI assets), rate limiting on public auth endpoints, uniform `{code, message, request_id}` edge errors, opt-in OTel tracing parity (ADR 0012), and Slice 7 `/mf/*` caching rules
+
+### Slice 10 — General Review, Refactoring & Quality Hardening
+- [ ] Cross-repo review & refactoring pass (SOLID/SRP, ≤ 350 LOC ceiling, hexagonal boundaries, security, and dependency hygiene) across all backend services (`identity`, `smiths`, `materials`, `commissions`), Staff Console Host & MFE remotes (`web`, `mf-inventory`, `mf-workforce`, `mf-commerce`), upgraded Slice 9 Edge Gateway, and shared `infra/` & contracts
+- [ ] Unit/integration test coverage, observability/config parity, and documentation/spec drift cleanup across Slices 5–9 before starting external-facing customer and mobile slices (Slices 11–15)
+
+### Slice 11 — Patron Self-Registration & Customer Portal (`rivendell-forge-portal`)
 - [ ] Add public **`POST /v1/auth/register`** endpoint to `rivendell-forge-identity` (strictly assigning the `patron` role only, Argon2id password hashing, issuing Access + Refresh tokens, emitting `IdentityCreated`) and update `openapi/identity-v1.yaml` + `specs/001-identity-service.md`
 - [ ] Create dedicated customer-facing polyrepo **`rivendell-forge-portal`** (decoupled from internal Staff Console `rivendell-forge-web`), routed through the `:8080` edge gateway, enabling patrons to self-register, sign in, submit commissions, and track order progress
 
-### Slice 10 — Treasury / Billing Service (`treasury`)
+### Slice 12 — Treasury / Billing Service (`treasury`)
 - [ ] Add **Treasury / Billing** domain service (Go, Rust, or Swift) to collect money for commissions: pricing/invoices, deposits & final payments, refunds/voids, payment ledger, NATS integration with `commissions` (e.g. `CommissionQuoted` → `PaymentCollected` / `DepositPaid`), billing views built natively as an MFE remote in the Staff Console, and patron invoice payment in `rivendell-forge-portal`
 
-### Slice 11 — Edge Gateway Evolution & First-Layer JWT AuthN *(Planned)*
-Tracked in [dev/slice-11-edge-gateway-plan.md](slice-11-edge-gateway-plan.md):
-- [ ] **Edge Gateway Upgrade & First-Layer JWT AuthN (`Envoy` vs. `xcaddy` vs. `Traefik` vs. Custom Go — TBD at 11.0):** Upgrade the single-origin `:8080` gateway ahead of mobile clients with first-layer Ed25519 JWT authentication (whitelisting public `/health/*`, `/.well-known/jwks.json`, `/v1/auth/{register,login,refresh,logout}`, `/mf/*`, and static UI assets), rate limiting on public auth endpoints, uniform `{code, message, request_id}` edge errors, opt-in OTel tracing parity (ADR 0012), and Slice 7 `/mf/*` caching rules
-- [ ] *(Optional Slice 11 candidate)* Second backend refactoring & coverage sweep across Slices 8–10 services (`commissions`, `treasury`)
-
-### Slice 12 — Native Android App (`rivendell-forge-android`)
-- [ ] Create dedicated native Android polyrepo **`rivendell-forge-android`** (Kotlin + Jetpack Compose + Material 3 styled with the **Dark Elven Twilight Forge** palette + OpenAPI-aligned HTTP client with Keystore-backed refresh-token rotation against the upgraded Slice 11 `:8080` edge gateway)
+### Slice 13 — Native Android App (`rivendell-forge-android`)
+- [ ] Create dedicated native Android polyrepo **`rivendell-forge-android`** (Kotlin + Jetpack Compose + Material 3 styled with the **Dark Elven Twilight Forge** palette + OpenAPI-aligned HTTP client with Keystore-backed refresh-token rotation against the upgraded Slice 9 `:8080` edge gateway)
 - [ ] Implement a **role-aware** mobile experience gated by JWT `roles`: **Patrons** can self-register, submit/track commissions, and pay deposits/invoices; **Smiths** can toggle availability, view assigned commissions, and check Materials Vault stock levels (plus unit & Compose UI tests)
 
-### Slice 13 — Procurement / Suppliers Service (`procurement`)
+### Slice 14 — Procurement / Suppliers Service (`procurement`)
 - [ ] Add **Procurement** domain service (Go, Rust, or Swift) consuming `forge.materials.v1.low_stock_detected` from NATS JetStream (`FORGE_MATERIALS`) to automatically open deduplicated purchase orders with external providers (e.g., Khazad-dûm, Ered Luin, Lothlórien), track shipment/delivery lifecycle, trigger restocks in `materials` on receipt, and surface provider orders natively via the Inventory/Procurement MFE remote
 
-### Slice 14 — AI Inside the Forge (`lorekeeper`)
+### Slice 15 — AI Inside the Forge (`lorekeeper`)
 - [ ] Add an AI-powered microservice using `pgvector` / LLM integration (schematic search, skill-matching recommendations, or natural-language commission triage)
 
 ---
@@ -147,10 +150,10 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
 ### Local Contract Mocking & Lightweight Dev Loops *(Logged 2026-12-19 — Future Work)*
 - **Goal:** Avoid building and running all polyglot services during focused single-service or frontend development without introducing mock drift (detailed comparison in [dev/local-mocking-options.md](local-mocking-options.md)).
 - **Candidate options:**
-  - **Frontend-only dev (Slice 7 MFEs / Slice 9 `portal`):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
+  - **Frontend-only dev (Slice 7 MFEs / Slice 11 `portal`):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
   - **Single-service backend dev (starting Slice 8 `commissions` → `materials` gRPC `:9093`):** Opt-in `compose.yml` `--profile mock` using **GripMock** (Go, ~15–30 MB, `.proto` + YAML/JSON stubs) + **Prism** (OpenAPI REST mocks + validation proxy), keeping lightweight real `identity` (Go) for Ed25519 JWT/JWKS.
   - **All-in-one CNCF hub alternative:** **Microcks** (`quay.io/microcks/microcks-uber:latest-native`, ~100–200 MB vs ~400 MB–1 GB JVM) for unified OpenAPI + gRPC (+ optional AsyncAPI/NATS) mocking and contract conformance testing.
-- **Deferred trigger:** Revisit during heavy UI/MFE iteration in Slices 7/9 or when Slice 8 (`commissions`) introduces cross-service gRPC calls.
+- **Deferred trigger:** Revisit during heavy UI/MFE iteration in Slices 7/11 or when Slice 8 (`commissions`) introduces cross-service gRPC calls.
 
 ### GitHub Projects Board & Issue-Driven Planning via MCP *(Logged 2026-12-20 — Future Work)*
 - **Goal:** Complement or replace repo-local `dev/*.md` tracking with a cross-repo **GitHub Projects v2** board (epics, sub-issues, status columns, and slice iterations across `rivendell-forge-*`).

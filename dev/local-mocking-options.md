@@ -85,7 +85,7 @@ Because `rivendell-forge-identity` (Go) is already tiny (~15 MB distroless image
 ## 5. Recommended Hybrid Strategy
 
 1. **Now (Zero-effort immediate win):** Use selective startup with `infra/up.sh --no-build <services>` when you only need a subset of the stack.
-2. **When doing heavy UI / MFE work (Slice 7 MFEs / Slice 9 `portal`):** Add **MSW (`VITE_MOCK_API=true`)** in `rivendell-forge-web` / `rivendell-forge-portal` for instant zero-container frontend development.
+2. **When doing heavy UI / MFE work (Slice 7 MFEs / Slice 11 `portal`):** Add **MSW (`VITE_MOCK_API=true`)** in `rivendell-forge-web` / `rivendell-forge-portal` for instant zero-container frontend development.
 3. **When cross-service gRPC starts (Slice 8 `commissions` → `materials :9093`):**
    - **Lightweight / low-RAM choice:** Add a `compose.yml` `--profile mock` combining **GripMock** (for gRPC stubs from `proto/`) + **Prism** (for REST mocks / OpenAPI validation proxy).
    - **All-in-one CNCF learning/showcase choice:** Evaluate **Microcks (`microcks-uber:latest-native`)** if you want a single Web UI + automated contract testing across REST & gRPC.

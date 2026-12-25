@@ -13,8 +13,8 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
 
 ## 2. Non-Goals
 
-- Patron self-registration and the dedicated customer portal (`rivendell-forge-portal`, Slice 9).
-- Invoice collection, payment processing, and refunds (`treasury`, Slice 10 — Slice 8 includes optional `quoted_amount`/`quoted_currency` fields and `CommissionQuoted` events as clean hooks).
+- Patron self-registration and the dedicated customer portal (`rivendell-forge-portal`, Slice 11).
+- Invoice collection, payment processing, and refunds (`treasury`, Slice 12 — Slice 8 includes optional `quoted_amount`/`quoted_currency` fields and `CommissionQuoted` events as clean hooks).
 - Modifying `rivendell-forge-smiths` (bi-directional availability auto-toggling is out of scope for Slice 8).
 - Local contract mocking infrastructure (`--profile mock`, kept in Icebox).
 
@@ -26,7 +26,7 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
   - `id` (`UUID`, PK), `patron_id` (`UUID`, NOT NULL), `title` (`TEXT`), `description` (`TEXT`), `item_category` (`blades` | `armor` | `mithril_work` | `runesmithing` | `jewelry` | `archery_fletching` | `restoration`), `priority` (`standard` | `urgent` | `royal`), `status` (`submitted` | `approved` | `materials_expired` | `in_progress` | `completed` | `cancelled`).
   - `assigned_smith_id` (`UUID`, nullable).
   - `reservation_id` (`UUID`, nullable), `reservation_key` (`TEXT`, NOT NULL DEFAULT `''`), `reservation_attempt` (`INT`, NOT NULL DEFAULT `0`), `reservation_status` (`none` | `reserved` | `consumed` | `released` | `expired`), `reservation_expires_at` (`TIMESTAMPTZ`, nullable).
-  - Quote hooks (Slice 10 ready): `quoted_amount` (`BIGINT`, nullable, `>= 0`), `quoted_currency` (`TEXT`, NOT NULL DEFAULT `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable).
+  - Quote hooks (Slice 12 ready): `quoted_amount` (`BIGINT`, nullable, `>= 0`), `quoted_currency` (`TEXT`, NOT NULL DEFAULT `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable).
   - Audit timestamps & notes: `approved_by` (`UUID`, nullable), `approved_at`, `started_at`, `completed_at`, `cancelled_at`, `cancellation_reason`, `completion_notes`, `created_by` (`UUID`), `created_at`, `updated_at`.
 - **`commission_materials`:**
   - `commission_id` (`UUID`, FK → `commissions.id` ON DELETE CASCADE), `material_id` (`UUID`), `quantity` (`BIGINT > 0`), PK `(commission_id, material_id)`.

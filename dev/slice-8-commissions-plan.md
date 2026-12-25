@@ -14,7 +14,7 @@
 | **2** | **Reservation Lifecycle** | **Reserve on staff approval → Consume on forging start → Release on cancel** — matches `materials` gRPC's staff-only RBAC (`steward`, `master_smith`, `smith`) and real forge smelting physics. |
 | **3** | **Smiths Coordination** | **Local read-model projection in `commissions` only** — durable JetStream consumer (`DeliverAll`) on `FORGE_SMITHS` populates `commissions.smith_projections` to validate & surface active smiths, ranks, specialties, and live availability with zero sync HTTP coupling. `rivendell-forge-smiths` remains untouched in Slice 8. |
 | **4** | **Expired Reservations** | **Consume `FORGE_MATERIALS` (`forge.materials.v1.released` with `expired == true`)** — transitions affected `approved` commissions to `materials_expired` so staff can cleanly re-reserve or cancel. |
-| **5** | **Treasury / Quote Hooks** | **Include optional pricing/quote fields now** (`quoted_amount`, `quoted_currency`, `quoted_at`, plus `CommissionQuoted` event) so Slice 10 (`treasury`) plugs in with zero schema churn. |
+| **5** | **Treasury / Quote Hooks** | **Include optional pricing/quote fields now** (`quoted_amount`, `quoted_currency`, `quoted_at`, plus `CommissionQuoted` event) so Slice 12 (`treasury`) plugs in with zero schema churn. |
 | **6** | **Staff UI (MFE-Native, Slice 8.2)** | **Build Staff `/commissions` views directly as a Go + WebAssembly Microfrontend remote** (`rivendell-forge-mf-commerce`) via Slice 7's `<ImperativeRemoteMount>` + `ForgeShellBridge` + SWS v3 `.wasm` MIME/caching — plus thin route/nav & live health dot wiring in `rivendell-forge-web` App Shell. |
 | **7** | **Local Mocking** | **Deferred** (not in Slice 8; keep unit fakes + real ephemeral `compose.test.yml` + full Compose E2E). |
 | **8** | **Day-One Platform Parity** | Built from day one with Slice 4 SOLID/SRP (≤ 350 LOC ceiling, ≥ 80% coverage), Slice 5 YAML + OpenBao `*_FILE` secrets, and Slice 6 OTel OTLP/HTTP traces & logs + JSONL `trace_id`/`span_id` correlation. |
@@ -92,7 +92,7 @@ stateDiagram-v2
 - `required_materials`: list of `{ material_id (UUID), quantity (INT64 > 0) }`
 - `assigned_smith_id` (`UUID`, nullable)
 - `reservation_id` (`UUID`, nullable), `reservation_key` (`TEXT`), `reservation_attempt` (`INT`), `reservation_status` (`none` | `reserved` | `consumed` | `released` | `expired`), `reservation_expires_at` (`TIMESTAMPTZ`, nullable)
-- **Treasury / Quote hooks (Slice 10 ready):** `quoted_amount` (`BIGINT`, nullable — integer minor/coin units, e.g., silver pieces), `quoted_currency` (`TEXT`, default `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable)
+- **Treasury / Quote hooks (Slice 12 ready):** `quoted_amount` (`BIGINT`, nullable — integer minor/coin units, e.g., silver pieces), `quoted_currency` (`TEXT`, default `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable)
 - Audit fields: `approved_by`, `approved_at`, `started_at`, `completed_at`, `cancelled_at`, `cancellation_reason`, `completion_notes`, `created_by`, `created_at`, `updated_at`
 
 ---
@@ -133,8 +133,8 @@ All events embed `forge.common.v1.EventMetadata` (`event_id`, `occurred_at`, `co
 
 | Subject | Protobuf Message | Key Consumers (Current & Future) |
 | --- | --- | --- |
-| `forge.commissions.v1.submitted` | `CommissionSubmitted` | Audit / future `lorekeeper` (Slice 14) |
-| `forge.commissions.v1.quoted` | `CommissionQuoted` | Future `treasury` (Slice 10 — auto-create invoice/deposit schedule) |
+| `forge.commissions.v1.submitted` | `CommissionSubmitted` | Audit / future `lorekeeper` (Slice 15) |
+| `forge.commissions.v1.quoted` | `CommissionQuoted` | Future `treasury` (Slice 12 — auto-create invoice/deposit schedule) |
 | `forge.commissions.v1.approved` | `CommissionApproved` | Future `treasury` / `workshop` |
 | `forge.commissions.v1.assigned` | `CommissionAssigned` | Audit / future notifications |
 | `forge.commissions.v1.started` | `CommissionStarted` | Audit / future `workshop` |
