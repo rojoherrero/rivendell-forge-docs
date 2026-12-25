@@ -19,6 +19,7 @@ This directory records key architectural decisions made for the Forge of Rivende
 | [0011](0011-config-and-secrets-vault.md) | Externalized YAML Configuration and OpenBao Secrets Vault | Accepted |
 | [0012](0012-opentelemetry-and-distributed-observability.md) | OpenTelemetry and Distributed Observability | Accepted |
 | [0013](0013-microfrontends-architecture.md) | Microfrontends Architecture for the Staff Console | Accepted |
+| [0014](0014-edge-gateway-and-lean-bff.md) | Unified Rust Edge Gateway and Lean BFF | Accepted |
 
 ## Status Lifecycle
 
