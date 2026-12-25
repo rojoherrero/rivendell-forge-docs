@@ -34,7 +34,7 @@ Each service and microfrontend lives in its own sibling repository under `rivend
 
 | Repository | Slice | Stack | Coverage | Responsibility |
 | --- | --- | --- | --- | --- |
-| [`rivendell-forge-identity`](https://github.com/rojoherrero/rivendell-forge-identity) | 1 | Go | ![Coverage](https://img.shields.io/badge/coverage-83.7%25-brightgreen) | Authentication, Ed25519 JWT + JWKS, revocable refresh tokens, RBAC roles, identity lifecycle events |
+| [`rivendell-forge-identity`](https://github.com/rojoherrero/rivendell-forge-identity) | 1 | Go *(on hold — bug fixes only; Rust rewrite in Slice 13)* | ![Coverage](https://img.shields.io/badge/coverage-83.7%25-brightgreen) | Authentication, Ed25519 JWT + JWKS, revocable refresh tokens, RBAC roles, identity lifecycle events |
 | [`rivendell-forge-smiths`](https://github.com/rojoherrero/rivendell-forge-smiths) | 2 | Rust | ![Coverage](https://img.shields.io/badge/coverage-87.1%25-brightgreen) | Forge workforce profiles, specialties, ranks, availability, event-driven onboarding/deactivation |
 | [`rivendell-forge-materials`](https://github.com/rojoherrero/rivendell-forge-materials) | 3 | Swift 6 *(frozen; Rust rewrite scheduled)* | ![Coverage](https://img.shields.io/badge/coverage-84.8%25-brightgreen) | Raw-material ledger and atomic stock reservations (REST `:8083` + internal gRPC `:9093`) |
 | [`rivendell-forge-commissions`](https://github.com/rojoherrero/rivendell-forge-commissions) | 8.1 | Go | ![Coverage](https://img.shields.io/badge/coverage-80.1%25-brightgreen) | Patron commission intake, quoting, atomic gRPC material reservations, `FORGE_SMITHS` projection, lifecycle |
