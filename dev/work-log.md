@@ -189,3 +189,21 @@
 - `go -C scripts/go-cover-html vet ./...` & `test -race ./...` — PASS.
 - `rivendell-forge-commissions`: `make vet`, `make test`, `make coverage` (**87.0%**), `make test-integration` (`1.212s`), `make build-image` — all PASS.
 - `rivendell-forge-identity`: `make vet`, `make test`, `make coverage` (**83.7%**), `make test-integration` (`1.423s`), `make build-image` — all PASS.
+
+
+---
+
+## 2026-12-26 — Slice 10 Wave 3 Complete: UI/UX Consistency, Centered Detail Modals & MFE Hardening
+
+### Summary of Changes
+- **Shared MFE Contracts (`contracts/mfe/`):**
+  - Added `--color-mithril-400: #7f92ac` to `twilight-forge-theme.css`.
+  - Upgraded `ModalShellProps` (`size?: "md" | "lg" | "detail"`, `titleAdornment?: ReactNode`), removed `DrawerShell`/`DrawerShellProps`, added `AuthUser.deactivated_at`, and updated `authorizedFetch` JSDoc for Slice 9 BFF cookies/CSRF in `forge-shell-v1.d.ts` & `README.md`.
+- **Host App Shell (`rivendell-forge-web`):** Upgraded `ModalShell` (Escape/backdrop close, scroll lock, sticky header + scrollable body), retired `DrawerShell`, made `Layout.tsx` sidebar sticky with extracted top-right `ServiceHealthPill` popover (no language suffixes), polished `/login` into an editorial Staff Console entryway (password toggle + collapsible dev access with one-click fill), extracted `src/api/bff.ts` (dropping dead `identityClient`), cleared `ToastContext` timers on unmount, and added `dev` to `.containerignore` (**27/27** tests, **98.3%** lines, max file **235 LOC**).
+- **Inventory MFE (`rivendell-forge-mf-inventory`):** Synced contracts, converted `MaterialDetailDrawer` → two-column `MaterialDetailModal` + `StockAdjustmentPanel`, dropped `"· Swift + gRPC"` eyebrow copy, and added BFF `credentials: "same-origin"` + `X-Forge-CSRF: 1` parity to standalone dev stubs (**6/6** tests, **97.74%** lines, max file **262 LOC**).
+- **Workforce MFE (`rivendell-forge-mf-workforce`):** Synced contracts, converted `SmithDetailDrawer` (337 LOC) → SRP-split two-column `SmithDetailModal` (`SmithAvailabilityPanel`, `SmithProfileForm`), cleared `IdentitiesPage` sync timers on unmount, and added BFF/CSRF parity to standalone dev stubs (**14/14** tests, **97.48%** lines, max file **231 LOC**).
+- *(Frozen Go+WASM `rivendell-forge-mf-commerce` intentionally skipped per ADR 0016 pending Slice 14 React rewrite.)*
+
+### Verification
+- Verified zero `DrawerShell` references remain across `contracts/mfe/`, `web`, `mf-inventory`, and `mf-workforce`.
+- Passed `make typecheck`, `make lint`, `make coverage` (≥ 97% across all 3 repos), `make build`, and `make build-image` on `rivendell-forge-web`, `rivendell-forge-mf-inventory`, and `rivendell-forge-mf-workforce`.

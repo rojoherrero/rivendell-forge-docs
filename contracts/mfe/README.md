@@ -6,7 +6,7 @@ Canonical frontend contracts shared between the Staff Console Host (`rivendell-f
 
 | File | Purpose |
 | --- | --- |
-| [`forge-shell-v1.d.ts`](forge-shell-v1.d.ts) | Versioned TypeScript module declarations for Host-exposed `forge_shell/{auth,toast,api,ui}` federated modules |
+| [`forge-shell-v1.d.ts`](forge-shell-v1.d.ts) | Versioned TypeScript module declarations for Host-exposed `forge_shell/{auth,toast,api,ui,bridge}` federated modules *(imperative `bridge` frozen pending Slice 14 retirement per ADR 0016)* |
 | [`twilight-forge-theme.css`](twilight-forge-theme.css) | Dark Elven Twilight Forge Tailwind CSS v4 `@theme` design tokens shared across Host and all Remotes |
 
 ## Syncing Into Frontend Repos

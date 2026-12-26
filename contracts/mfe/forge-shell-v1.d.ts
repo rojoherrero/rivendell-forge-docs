@@ -18,6 +18,7 @@ declare module "forge_shell/auth" {
     status: IdentityStatus;
     created_at: string;
     updated_at: string;
+    deactivated_at?: string | null;
   }
 
   export interface AuthContextValue {
@@ -73,24 +74,15 @@ declare module "forge_shell/ui" {
   export interface ModalShellProps {
     ariaLabel: string;
     title: string;
+    titleAdornment?: ReactNode;
     subtitle?: string;
+    size?: "md" | "lg" | "detail";
     variant?: "default" | "danger";
     onClose: () => void;
     children: ReactNode;
   }
 
   export function ModalShell(props: ModalShellProps): ReactNode;
-
-  export interface DrawerShellProps {
-    ariaLabel: string;
-    title: string;
-    titleAdornment?: ReactNode;
-    subtitle?: string;
-    onClose: () => void;
-    children: ReactNode;
-  }
-
-  export function DrawerShell(props: DrawerShellProps): ReactNode;
 
   export function RoleBadge(props: { role: Role }): ReactNode;
   export function StatusBadge(props: {
@@ -126,8 +118,9 @@ declare module "forge_shell/bridge" {
     /** Base API origin (single-origin gateway, e.g. http://localhost:8080). */
     getApiOrigin: () => string;
     /**
-     * Fetch wrapper that injects the Bearer access token and participates in
-     * the Host's single-flight 401 refresh-token rotation lock.
+     * Fetch wrapper relying on the Edge Gateway BFF's HttpOnly `forge_session`
+     * cookie (`credentials: "same-origin"`), attaching `X-Forge-CSRF: 1` on
+     * mutating requests, and notifying Host auth state on 401 session expiry.
      */
     authorizedFetch: (
       input: RequestInfo | URL,
