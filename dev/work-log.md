@@ -207,3 +207,30 @@
 ### Verification
 - Verified zero `DrawerShell` references remain across `contracts/mfe/`, `web`, `mf-inventory`, and `mf-workforce`.
 - Passed `make typecheck`, `make lint`, `make coverage` (≥ 97% across all 3 repos), `make build`, and `make build-image` on `rivendell-forge-web`, `rivendell-forge-mf-inventory`, and `rivendell-forge-mf-workforce`.
+
+
+---
+
+## 2026-12-26 — Slice 10 Wave 4 & Slice 10 Complete: Docs, Infra, Bruno & Live Full-Stack E2E Verification
+
+### Summary of Changes
+- **Hub Docs, Infra, OpenAPI, ADRs & Specs (`rivendell-forge-docs`):**
+  - Synced all 9 coverage badges in `README.md`, updated repo tree and bootstrap steward note, and updated `AGENTS.md` (`contracts/mfe/`, `infra/compose.test.yml`, `scripts/go-cover-html/`, ADR 0015/0016 policies).
+  - Updated `infra/{README.md,.env.example,compose.yml,openbao/init.sh,postgres/README.md}` (removed stale Caddy references, added `COMMISSIONS_DB_USER` / `commissions_user`, listed all 6 `tmpfs` secret volumes and accurate log file paths).
+  - Updated all 4 `openapi/*-v1.yaml` server blocks to reference `rivendell-forge-gateway` (`http://localhost:8080`).
+  - Added concise amendment/status banners to historical ADR 0009 and completed Specs `001`/`003`/`004`/`006`/`007`/`008` and aligned forward-looking slice numbers across specs and `dev/` notes.
+- **Bruno Collections (`bruno/`):** Rewrote `bruno/README.md` (relative paths, `./up.sh --reset`, all 5 collections), created `bruno/gateway-v1/` (9-step Edge Gateway & BFF suite covering `/bff/health`, fail-fast `401`, `HttpOnly` cookies, CSRF `403` vs `204`), and made `bruno/commissions-v1/` self-contained on a fresh stack via `03-onboard-smith.bru`.
+- **Sibling Repo README Drift:** Cleaned stale Caddy, pre-BFF, static-Caddy, and old slice-number references across `commissions`, `web`, `mf-inventory`, `materials`, and `mf-commerce` (`mf-workforce`, `gateway`, `smiths`, and `identity` verified already clean).
+- **Slice 10 Closeout:** Marked Slice 10 Complete and promoted **Slice 11 — Polyglot Mutation Testing** to Active in `dev/roadmap.md`, finalized `dev/slice-10-review.md`, and appended the Slice 10 Retrospective to `docs/retrospectives.md`.
+
+### Verification
+- `sh -n infra/openbao/init.sh`, YAML parsing on `infra/compose.yml` & all 4 `openapi/*.yaml`, JSON parsing on all 5 `bruno/*/bruno.json`, and zero stale Caddy matches across live operational docs — all PASS.
+- **Live Full-Stack E2E (`infra/up.sh --observability --reset`):**
+  - Verified `/bff/health` (`4/4` ready), gateway `/readyz`, unauthenticated `401`, MFE entrypoints `200` (`no-cache`), BFF `HttpOnly` cookie login/session/logout, CSRF `403` rejection, direct Bearer auth, smith onboarding → `FORGE_SMITHS` projection hydration, and full `commissions` lifecycle (`submit → check-materials → approve → start → complete` + batched `GET /v1/commissions` with hydrated `assigned_smith`).
+  - **Grafana Tempo:** Confirmed unified 8-span trace (`rivendell-forge-gateway SERVER → rivendell-forge-gateway CLIENT → rivendell-forge-commissions SERVER [POST /v1/commissions/{commission_id}/approve] → rivendell-forge-materials gRPC + outbox PRODUCER`), 100% low-cardinality `http.route` span names across all 7 `commissions` routes, and **0** `/healthz`/`/readyz` spans.
+- **Default No-Op Mode (`infra/up.sh --no-build`):** Confirmed `/bff/health` `4/4` ready, `:3000` unreachable (`URLError`), `commissions` booted with `"read_header_timeout":5000000000`, `"ssl_mode":"disable"`, `"password":"[REDACTED]"`, and `"otlp_endpoint":"disabled"`, with zero post-restart OTLP errors.
+
+### Post-E2E Browser Regression Fixes (Verified in Headless Chrome)
+- **Fixed React 19 + React Router v7 `startTransition` Suspense Loop (`rivendell-forge-web`):** Replaced `useMemo(() => lazy(load), ...)` with a module-level `WeakMap` cache in `src/components/RemoteRoute.tsx`, added explicit `key` props on every `<RemoteRoute>` in `src/App.tsx`, and added a `startTransition` regression test (`src/components/RemoteRoute.test.tsx`).
+- **Fixed Cross-MFE Tailwind v4 Responsive Cascade Collisions (`contracts/mfe/mfe-css-layers.ts`, `web`, `mf-inventory`, `mf-workforce`):** Added `@import "tailwindcss/utilities" layer(utilities);` to remote `remote.css` files and synced a zero-dependency Vite plugin hoisting `@media (min-width: ...)` and `@media (hover: hover)` rules into globally ordered CSS cascade layers (`utilities < bp-sm < bp-md < bp-lg < bp-xl < bp-2xl < bp-hover`).
+- **Verified Live in Headless Chrome (`1440×900`):** Full click-through `/login` → `/smiths` → `/materials` → `MaterialDetailModal` → `/commissions` → `/me` → `/admin/identities` → `/smiths` + `ServiceHealthPill` popover with zero JS exceptions, exact `288px` sticky sidebar, intact responsive grids/filters across all transitions, and `0` console/network errors.

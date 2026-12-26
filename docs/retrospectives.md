@@ -239,3 +239,36 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 - **Stateless cookie refresh straggler race:** In-flight single-flight locking alone isn't enough for stateless encrypted cookies — a parallel browser request arriving 100 ms after refresh completes (before `Set-Cookie` applies) still carries the old refresh token and trips `identity`'s reuse detector. Adding a 15-second rotated-token grace cache keyed by `SHA-256(old_refresh_token)` (evicted immediately on logout) eliminates false revocations cleanly.
 - **Streaming reverse proxy with `reqwest`:** Disabling `reqwest`'s `gzip`/`brotli`/`deflate` features and streaming `bytes_stream()` via `Body::from_stream` preserves `static-web-server`'s `Content-Encoding` and streams large `.wasm` files with constant memory.
 - **Axum 0.8 `ConnectInfo` extraction:** Optional `ConnectInfo<SocketAddr>` is extracted via `Option<Extension<ConnectInfo<SocketAddr>>>` (or `req.extensions().get::<ConnectInfo<SocketAddr>>()`), keeping both real TCP `into_make_service_with_connect_info` and `tower::ServiceExt::oneshot` unit tests working cleanly.
+
+
+
+---
+
+## Slice 10 — General Review, Refactoring & Quality Hardening (2026-12-25 – 2026-12-26)
+
+### Quantitative Outcomes
+
+| Repo | Stack | Coverage (Before → After) | Max Prod File (≤ 350) | Highlights |
+| --- | --- | ---: | ---: | --- |
+| `rivendell-forge-gateway` | Rust | `86.7%` → **87.7%** (35/35 tests) | **286 LOC** | Detached single-flight refresh, hard-capped rate limiter & right-to-left XFF, revoked JWKS fix, `Debug` secret redaction, fixed `CLIENT` span hierarchy |
+| `rivendell-forge-smiths` | Rust | `81.0%` → **87.1%** (81/81 unit + 2/2 int) | **306 LOC** | Revoked JWKS fix + single-flight, outbox shutdown/short-circuit, consumer DIP traits, uniform JSON query 400s |
+| `rivendell-forge-commissions` | Go | `80.1%` → **87.0%** (26 tests + int) | **286 LOC** | H4 shutdown order + `ReadHeaderTimeout`, DLQ `MaxDeliver+3` cushion/`NakWithDelay`/`Drain()`, read-only repos + `FOR UPDATE` + `ANY($1::uuid[])` N+1 batching, low-cardinality OTel `http.route`, ADR 0011 parity |
+| `rivendell-forge-identity` | Go *(on hold)* | `83.7%` → **83.7%** (+ int) | **265 LOC** | Surgical security patch only: Argon2id dummy-hash login timing guard + `jwt.WithExpirationRequired()` & nil-claim guards + `go-cover-html` |
+| `rivendell-forge-web` | React/TS | `96.7%` → **98.3%** (27/27 tests) | **235 LOC** | Upgraded `ModalShell` + retired `DrawerShell`, sticky sidebar + top-right `ServiceHealthPill` popover, editorial `/login`, extracted `src/api/bff.ts`, timer cleanup |
+| `rivendell-forge-mf-inventory` | React/TS | `97.6%` → **97.7%** (6/6 tests) | **262 LOC** | Two-column `MaterialDetailModal` + `StockAdjustmentPanel`, dropped `"· Swift + gRPC"`, standalone dev CSRF parity |
+| `rivendell-forge-mf-workforce` | React/TS | `96.2%` → **97.5%** (14/14 tests) | **231 LOC** *(was 337)* | SRP-split two-column `SmithDetailModal`, unmount timer cleanup in `IdentitiesPage`, standalone dev CSRF parity |
+| `rivendell-forge-docs` | Tooling/Docs | `go-cover-html` 10/10 (`0.0%` delta) | **256 LOC** | Zero-dependency Go HTML coverage generator (`scripts/go-cover-html/`), ADR 0015/0016 consolidation, `bruno/gateway-v1/`, full doc/OpenAPI/infra sync |
+
+### What Worked Really Well
+- **Wave-based parallel multi-agent execution:** Splitting Slice 10 into four disciplined waves with disjoint repo/directory ownership (Wave 1 Rust, Wave 2 Go + coverage tool, Wave 3 shared contracts → 3 parallel frontend repos, Wave 4 hub docs + Bruno + sibling READMEs) delivered deep security/reliability fixes, UI consistency, and doc hygiene across 10 repos without merge collisions or regressions.
+- **Architectural discipline paid off:** Zero hexagonal boundary violations and zero files exceeding the 350 LOC ceiling were found before refactoring even began, allowing Wave 1–3 effort to go straight into real concurrency, security, observability, and UX hardening rather than structural rescue.
+- **Zero-dependency Go HTML coverage tool (`scripts/go-cover-html/`):** Matching `go tool cover -func` to `0.0%` delta with `-coverpkg` block merging gave Go repos clean, Vitest/`llvm-cov`-grade HTML coverage dashboards and per-file highlighted source views with zero third-party dependencies.
+- **Live Tempo verification caught & proved exact fixes:** Inspecting the 8-span live `POST /v1/commissions/{commission_id}/approve` waterfall in Grafana Tempo confirmed both Wave 1's `gateway` `SPAN_KIND_CLIENT` parenting fix and Wave 2's low-cardinality `commissions` `http.route` span naming, with zero `/healthz`/`/readyz` noise.
+
+### Pitfalls & Learnings
+- **JetStream `MaxDeliver` vs. DLQ publish failures:** Calling `NakWithDelay` when `PublishDLQ` fails at `deliveries == MaxDeliver` still causes JetStream to exhaust the message unless the consumer is configured with a small `MaxDeliver` retry cushion (`cfg.MaxDeliver + 3`).
+- **Compensating RPCs under client cancellation:** Compensating `ReleaseReservation` after a failed DB commit must detach from the inbound request context (`context.WithoutCancel(ctx)` + bounded timeout), otherwise a client disconnect leaks reserved scarce stock until TTL expiry.
+- **Architectural consolidation before feature expansion (ADR 0015 & ADR 0016):** Freezing Swift (`materials` → Rust in Slice 12), putting Go `identity` on hold (→ Rust in Slice 13), and retiring Go+WASM CRUD (`mf-commerce` → React 19/TS in Slice 14) avoided sunk refactoring effort in Slice 10 and locked a crisp two-language backend + unified React MFE target for Slices 11–19.
+- **React 19 `startTransition` + `React.lazy()` inside `useMemo`:** React Router v7 wraps `<NavLink>` transitions in `startTransition`. Creating `React.lazy(load)` inside `useMemo` causes an infinite Suspense retry loop when navigating between federated routes (the uncommitted suspended render drops the memoized value and instantiates a fresh uninitialized `lazy()` on every retry). Caching `React.lazy` wrappers per `(load, attempt)` in a module-level `WeakMap` and keying each `<RemoteRoute>` per route fixes it permanently.
+- **Cross-MFE Tailwind CSS v4 cascade collisions:** Independently loaded MFE stylesheets emitting unlayered utilities (`@import "tailwindcss/utilities";`) or appending `@layer utilities` after the Host clobber earlier responsive `@media (min-width: ...)` rules with equal `(0,1,0)` specificity. Switching remote stylesheets to `@import "tailwindcss/utilities" layer(utilities);` and hoisting `@media` breakpoint/hover blocks into globally ordered cascade layers (`utilities < bp-sm .. bp-2xl < bp-hover`) via `contracts/mfe/mfe-css-layers.ts` eliminates load-order CSS regressions across all MFEs.
+- **Need for real headless browser E2E (Playwright):** Unit/jsdom tests did not catch either the React 19 `startTransition` + Module Federation loop or the live multi-stylesheet CSS cascade collision; real headless Chrome verification caught both immediately.

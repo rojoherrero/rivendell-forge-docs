@@ -9,7 +9,7 @@ set -eu
 #      stored in the persistent openbao_data volume; never logged to stdout).
 #   2. Enable KV v2 (secret/) and AppRole auth with least-privilege per-service policies.
 #   3. Idempotently seed strong random DB passwords, a persistent Ed25519 PKCS#8 PEM
-#      JWT signing key, and bootstrap_steward_password.
+#      JWT signing key, bootstrap_steward_password, and gateway AES-256-GCM session_key.
 #   4. Render per-service secret files into isolated RAM-backed tmpfs volumes via
 #      one-shot `bao agent` (`exit_after_auth = true`) and exit cleanly.
 
@@ -196,7 +196,7 @@ done
 # Align permissions:
 # - postgres:17-alpine runs 01-init-schemas.sh as UID 70 (postgres), while docker-entrypoint.sh
 #   starts as UID 0; owning postgres secret files as 70:70 (0400) allows both UID 0 and UID 70.
-# - identity, smiths, and materials run with userns_mode: keep-id:uid=65532,gid=65532, so files
+# - identity, smiths, materials, commissions, and gateway run with userns_mode: keep-id:uid=65532,gid=65532, so files
 #   owned by default rootless UID 0 (= host UID) appear owned by UID 65532 with mode 0400.
 chown 70:70 \
   /secrets/postgres/postgres_password \

@@ -1,0 +1,19 @@
+meta {
+  name: BFF Session (Reads HttpOnly Cookie)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/bff/auth/session
+  body: none
+  auth: none
+}
+
+tests {
+  test("BFF session returns authenticated steward user from cookie", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.user.email).to.equal("elrond@rivendell.elf");
+    expect(res.body.user.roles).to.include("steward");
+  });
+}

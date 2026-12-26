@@ -9,13 +9,13 @@
 
 1. Replace the `caddy:2-alpine` reverse proxy at `:8080` with a lean, rootless **Rust Edge Gateway + Token-Handler BFF** (`rivendell-forge-gateway`, `axum` + `reqwest` + `rustls`, static `musl` on `distroless/static-debian12:nonroot`).
 2. Eliminate browser-side JWT and refresh-token storage (`sessionStorage`) by issuing **AES-256-GCM AEAD-encrypted `HttpOnly; SameSite=Lax` cookies** (`forge_session`) with automatic server-side **single-flight refresh** and stateless CSRF protection.
-3. Enforce **Defense-in-Depth first-layer Ed25519 JWT authentication** via a cached `identity` JWKS verifier on all protected `/v1/*` routes for both browser cookie sessions and direct `Authorization: Bearer` clients (Bruno, future Slice 13 Android App).
+3. Enforce **Defense-in-Depth first-layer Ed25519 JWT authentication** via a cached `identity` JWKS verifier on all protected `/v1/*` routes for both browser cookie sessions and direct `Authorization: Bearer` clients (Bruno, future Slice 18 Android App).
 4. Add targeted per-IP rate limiting on public auth endpoints, uniform `{code, message, request_id}` edge JSON errors, aggregated `GET /bff/health`, and full ADR 0011 (YAML + OpenBao `SESSION_KEY_FILE`) and ADR 0012 (opt-in OTel OTLP/HTTP traces & logs + JSONL `trace_id`/`span_id`) parity.
 5. Simplify `rivendell-forge-web` to use `/bff/auth/*`, `/bff/health`, and `X-Forge-CSRF: 1` with **zero changes** to `mf-inventory`, `mf-workforce`, and `mf-commerce`.
 
 ## 2. Non-Goals
 
-- Public patron self-registration backend (`POST /v1/auth/register` — Slice 11; the gateway pre-whitelists `/v1/auth/register` and `/bff/auth/register` in its public/rate-limited route policy so Slice 11 plugs in cleanly).
+- Public patron self-registration backend (`POST /v1/auth/register` — Slice 16; the gateway pre-whitelists `/v1/auth/register` and `/bff/auth/register` in its public/rate-limited route policy so Slice 16 plugs in cleanly).
 - Full domain payload composition / GraphQL federation (keep BFF lean: Token-Handler + `/bff/health` only).
 - TLS termination / ACME certificates (local single-origin HTTP on `http://localhost:8080`; `cookie.secure` is configurable for HTTPS deployments).
 - External session store (Redis/Valkey) — stateless AEAD cookie avoids extra containers/RAM.
@@ -32,8 +32,8 @@
 | `GET /bff/auth/session` | Gateway BFF → `identity:8081` | Cookie (auto-refresh) | No | Returns `{user}` or `401` (clears invalid cookie) |
 | `POST /bff/auth/logout` | Gateway BFF → `identity:8081` | Public (CSRF checked) | No | Best-effort token revoke + clears `forge_session` (`204`) |
 | `GET /.well-known/jwks.json` | Proxy → `identity:8081` | Public | No | Ed25519 JWKS passthrough |
-| `POST /v1/auth/login`, `/v1/auth/register` | Proxy → `identity:8081` | Public | Yes | Preserved for Bruno & Slice 13 Android |
-| `POST /v1/auth/refresh`, `/v1/auth/logout` | Proxy → `identity:8081` | Public | No | Preserved for Bruno & Slice 13 Android |
+| `POST /v1/auth/login`, `/v1/auth/register` | Proxy → `identity:8081` | Public | Yes | Preserved for Bruno & Slice 18 Android |
+| `POST /v1/auth/refresh`, `/v1/auth/logout` | Proxy → `identity:8081` | Public | No | Preserved for Bruno & Slice 18 Android |
 | `/v1/auth/me`, `/v1/identities*` | Proxy → `identity:8081` | **Required** (Bearer or Cookie) | No | Strips `Cookie`, forwards `Authorization: Bearer` |
 | `/v1/smiths*` | Proxy → `smiths:8082` | **Required** (Bearer or Cookie) | No | Strips `Cookie`, forwards `Authorization: Bearer` |
 | `/v1/materials*` | Proxy → `materials:8083` | **Required** (Bearer or Cookie) | No | Strips `Cookie`, forwards `Authorization: Bearer` |

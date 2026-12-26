@@ -1,0 +1,25 @@
+meta {
+  name: BFF Logout With CSRF Header (204 Clears Cookie)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/bff/auth/logout
+  body: none
+  auth: none
+}
+
+headers {
+  X-Forge-CSRF: 1
+}
+
+tests {
+  test("BFF logout returns 204 and clears forge_session cookie", function() {
+    expect(res.getStatus()).to.equal(204);
+    const raw = res.getHeader("set-cookie");
+    const setCookies = Array.isArray(raw) ? raw.join("; ") : String(raw || "");
+    expect(setCookies).to.include("forge_session=;");
+    expect(setCookies).to.include("Max-Age=0");
+  });
+}

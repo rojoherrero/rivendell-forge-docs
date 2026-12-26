@@ -1,0 +1,35 @@
+meta {
+  name: BFF Login (Sets HttpOnly forge_session Cookie)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/bff/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  X-Forge-CSRF: 1
+}
+
+body:json {
+  {
+    "email": "{{stewardEmail}}",
+    "password": "{{stewardPassword}}"
+  }
+}
+
+tests {
+  test("BFF login returns 200 with steward user and HttpOnly forge_session cookie", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.user.email).to.equal("elrond@rivendell.elf");
+    expect(res.body.user.roles).to.include("steward");
+    const raw = res.getHeader("set-cookie");
+    const setCookies = Array.isArray(raw) ? raw.join("; ") : String(raw || "");
+    expect(setCookies).to.include("forge_session=");
+    expect(setCookies).to.include("HttpOnly");
+    expect(setCookies).to.include("SameSite=Lax");
+  });
+}

@@ -1,5 +1,8 @@
 # Slice 8 Spec — Commissions Service (`rivendell-forge-commissions`, Go)
 
+> [!NOTE]
+> **Post-Slice 8 Updates:** In Slice 9 ([Spec 009](009-edge-gateway-bff.md)), edge routing migrated from Caddy to Rust `rivendell-forge-gateway` (`:8080`). Per [ADR 0016](../docs/adr/0016-standardize-mfes-on-react-retire-wasm-crud.md), the Go+WASM `rivendell-forge-mf-commerce` remote is **frozen** and scheduled for an in-place React 19/TS rewrite in **Slice 15**.
+
 > **Status:** Implemented (Slice 8.1 Backend Verified 2026-12-24; Slice 8.2 Go+WASM MFE Verified 2026-12-25)  
 > **Depends on:** [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md).
 
@@ -13,8 +16,8 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
 
 ## 2. Non-Goals
 
-- Patron self-registration and the dedicated customer portal (`rivendell-forge-portal`, Slice 11).
-- Invoice collection, payment processing, and refunds (`treasury`, Slice 12 — Slice 8 includes optional `quoted_amount`/`quoted_currency` fields and `CommissionQuoted` events as clean hooks).
+- Patron self-registration and the dedicated customer portal (`rivendell-forge-portal`, Slice 16).
+- Invoice collection, payment processing, and refunds (`treasury`, Slice 17 — Slice 8 includes optional `quoted_amount`/`quoted_currency` fields and `CommissionQuoted` events as clean hooks).
 - Modifying `rivendell-forge-smiths` (bi-directional availability auto-toggling is out of scope for Slice 8).
 - Local contract mocking infrastructure (`--profile mock`, kept in Icebox).
 
@@ -26,7 +29,7 @@ It is the first service to call `rivendell-forge-materials` synchronously over *
   - `id` (`UUID`, PK), `patron_id` (`UUID`, NOT NULL), `title` (`TEXT`), `description` (`TEXT`), `item_category` (`blades` | `armor` | `mithril_work` | `runesmithing` | `jewelry` | `archery_fletching` | `restoration`), `priority` (`standard` | `urgent` | `royal`), `status` (`submitted` | `approved` | `materials_expired` | `in_progress` | `completed` | `cancelled`).
   - `assigned_smith_id` (`UUID`, nullable).
   - `reservation_id` (`UUID`, nullable), `reservation_key` (`TEXT`, NOT NULL DEFAULT `''`), `reservation_attempt` (`INT`, NOT NULL DEFAULT `0`), `reservation_status` (`none` | `reserved` | `consumed` | `released` | `expired`), `reservation_expires_at` (`TIMESTAMPTZ`, nullable).
-  - Quote hooks (Slice 12 ready): `quoted_amount` (`BIGINT`, nullable, `>= 0`), `quoted_currency` (`TEXT`, NOT NULL DEFAULT `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable).
+  - Quote hooks (Slice 17 ready): `quoted_amount` (`BIGINT`, nullable, `>= 0`), `quoted_currency` (`TEXT`, NOT NULL DEFAULT `'silver_pieces'`), `quoted_at` (`TIMESTAMPTZ`, nullable).
   - Audit timestamps & notes: `approved_by` (`UUID`, nullable), `approved_at`, `started_at`, `completed_at`, `cancelled_at`, `cancellation_reason`, `completion_notes`, `created_by` (`UUID`), `created_at`, `updated_at`.
 - **`commission_materials`:**
   - `commission_id` (`UUID`, FK → `commissions.id` ON DELETE CASCADE), `material_id` (`UUID`), `quantity` (`BIGINT > 0`), PK `(commission_id, material_id)`.

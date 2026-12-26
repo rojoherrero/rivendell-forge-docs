@@ -1,0 +1,19 @@
+meta {
+  name: Protected Route Unauthenticated (401 Fail-Fast)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/smiths
+  body: none
+  auth: none
+}
+
+tests {
+  test("unauthenticated protected route fails fast at edge with 401", function() {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.body.code).to.equal("unauthorized");
+    expect(res.body.request_id).to.be.a("string");
+  });
+}

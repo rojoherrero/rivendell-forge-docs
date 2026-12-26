@@ -1,0 +1,18 @@
+meta {
+  name: BFF Session After Logout (401 Unauthorized)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/bff/auth/session
+  body: none
+  auth: none
+}
+
+tests {
+  test("BFF session returns 401 after cookie is cleared", function() {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.body.code).to.equal("unauthorized");
+  });
+}

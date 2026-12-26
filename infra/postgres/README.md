@@ -9,7 +9,7 @@ In the local Compose stack (`infra/compose.yml`), PostgreSQL passwords are auto-
 | **Host** | `localhost` |
 | **Port** | `5432` |
 | **Database** | `rivendell_forge` |
-| **Username** | `forge_admin` *(admin across all schemas)* — or `identity_user`, `smiths_user`, `materials_user` |
+| **Username** | `forge_admin` *(admin across all schemas)* — or `identity_user`, `smiths_user`, `materials_user`, `commissions_user` |
 | **Password** | Retrieved from OpenBao (below) |
 | **SSL Mode** | `disable` *(local dev)* |
 
@@ -20,7 +20,7 @@ In the local Compose stack (`infra/compose.yml`), PostgreSQL passwords are auto-
 From `rivendell-forge-docs/infra/`:
 
 ```bash
-# Admin password (forge_admin — sees all schemas: identity, smiths, materials)
+# Admin password (forge_admin — sees all schemas: identity, smiths, materials, commissions)
 podman exec -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_TOKEN="$(./bao-token.sh)" \
   rivendell-forge_openbao_1 bao kv get -field=postgres_password secret/forge/postgres
 ```
@@ -33,6 +33,7 @@ For a single service-scoped user, replace `postgres_password` with the matching 
 | `identity_user` | `identity` | `identity_db_password` |
 | `smiths_user` | `smiths` | `smiths_db_password` |
 | `materials_user` | `materials` | `materials_db_password` |
+| `commissions_user` | `commissions` | `commissions_db_password` |
 
 ### Option 2 — OpenBao Web UI
 

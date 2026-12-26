@@ -1,5 +1,8 @@
 # Slice 6 Spec — OpenTelemetry & Distributed Observability
 
+> [!NOTE]
+> **Post-Slice 6 Evolution:** In Slice 8 ([Spec 008](008-commissions-service.md)), `rivendell-forge-commissions` (Go) joined OTLP/HTTP traces & logs + `otelgrpc` client propagation to `materials:9093`. In Slice 9 ([ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md), [Spec 009](009-edge-gateway-bff.md)), edge gateway root tracing migrated from Caddy (`tracing.*.caddy`) to pure-Rust OTel OTLP/HTTP instrumentation inside `rivendell-forge-gateway`. The historical Slice 6 spec is preserved below.
+
 > **Status:** Implemented (2026-12-20) *(Decisions locked in [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md))*  
 > **Depends on:** [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md), [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0010](../docs/adr/0010-swift-service-stack-and-testing.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md).
 

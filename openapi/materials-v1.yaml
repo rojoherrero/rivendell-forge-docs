@@ -8,7 +8,7 @@ info:
     gRPC (forge.materials.v1.MaterialsService).
 servers:
   - url: http://localhost:8080
-    description: Local Caddy Gateway (single origin)
+    description: Local Edge Gateway (rivendell-forge-gateway, single origin)
   - url: http://localhost:8083
     description: Local Materials service (direct)
 

@@ -6,6 +6,8 @@ info:
     Authentication, Ed25519 JWT/JWKS issuance, revocable refresh tokens,
     and RBAC identity lifecycle management for The Forge of Rivendell.
 servers:
+  - url: http://localhost:8080
+    description: Local Edge Gateway (rivendell-forge-gateway, single origin)
   - url: http://localhost:8081
     description: Local development server
 

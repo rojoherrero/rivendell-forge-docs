@@ -7,6 +7,8 @@ info:
     for The Forge of Rivendell. Profiles are automatically provisioned and deactivated
     from Identity NATS JetStream events and authenticated statelessly via Identity JWKS.
 servers:
+  - url: http://localhost:8080
+    description: Local Edge Gateway (rivendell-forge-gateway, single origin)
   - url: http://localhost:8082
     description: Local development server
 

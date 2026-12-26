@@ -22,7 +22,7 @@
 ### Pros
 - **Stronger browser security:** Eliminates `refresh_token` in browser `sessionStorage` (XSS-exposed) and keeps JWTs inside AES-256-GCM `HttpOnly; SameSite=Lax` cookies backed by an OpenBao-persisted 256-bit `session_key`.
 - **Zero MFE rewrites:** `mf-inventory`, `mf-workforce`, and `mf-commerce` already route requests through `forge_shell/api` and `ForgeShellBridge.authorizedFetch`, so migrating the Host to cookie sessions requires zero changes in remote repos.
-- **Dual-client perimeter:** Browser clients use `HttpOnly` cookies (`/bff/auth/*`) while non-browser clients (Bruno, future Slice 13 Android App) keep using `Authorization: Bearer <jwt>` (`/v1/auth/*`), both validated locally at the edge via cached Ed25519 JWKS.
+- **Dual-client perimeter:** Browser clients use `HttpOnly` cookies (`/bff/auth/*`) while non-browser clients (Bruno, future Slice 18 Android App) keep using `Authorization: Bearer <jwt>` (`/v1/auth/*`), both validated locally at the edge via cached Ed25519 JWKS.
 - **Smaller runtime footprint & unified platform standards:** ~10 MB rootless `distroless` image using the exact same ADR 0011 YAML/OpenBao config and ADR 0012 pure-Rust OTel OTLP/HTTP observability patterns as `rivendell-forge-smiths`.
 - **High learning value:** Hands-on implementation of AEAD cookies, single-flight token rotation, stateless CSRF protection, JWKS caching, streaming reverse proxy, token-bucket rate limiting, and OTel root tracing in clean, hexagonal Rust.
 

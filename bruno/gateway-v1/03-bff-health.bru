@@ -1,0 +1,22 @@
+meta {
+  name: BFF Aggregated Health (All Services)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/bff/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("all 4 backend services report healthy", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.status).to.equal("ok");
+    expect(res.body.services.identity).to.equal(true);
+    expect(res.body.services.smiths).to.equal(true);
+    expect(res.body.services.materials).to.equal(true);
+    expect(res.body.services.commissions).to.equal(true);
+  });
+}

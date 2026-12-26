@@ -1,0 +1,44 @@
+meta {
+  name: Onboard Smith for Projection (201 or 409)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{gatewayBaseUrl}}/v1/identities
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "email": "{{smithEmail}}",
+    "display_name": "Telchar",
+    "password": "{{smithPassword}}",
+    "roles": ["smith"]
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    if (res.body && res.body.id) {
+      bru.setVar("smithId", res.body.id);
+    }
+    // Wait briefly for the async NATS projection (identity -> smiths -> commissions).
+    if (typeof bru.sleep === "function") {
+      await bru.sleep(1000);
+    } else if (typeof setTimeout === "function") {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+}
+
+tests {
+  test("creates smith identity or reuses existing smith on re-run", function() {
+    expect([201, 409]).to.include(res.getStatus());
+  });
+}

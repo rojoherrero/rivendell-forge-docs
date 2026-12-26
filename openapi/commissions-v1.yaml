@@ -10,7 +10,7 @@ servers:
   - url: http://localhost:8084
     description: Local direct service
   - url: http://localhost:8080
-    description: Local Caddy Edge Gateway
+    description: Local Edge Gateway (rivendell-forge-gateway, single origin)
 
 tags:
   - name: System

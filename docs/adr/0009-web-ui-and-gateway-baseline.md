@@ -1,7 +1,10 @@
 # ADR 0009: Web UI and Single-Origin Gateway Baseline
 
-- **Status:** Accepted *(Web UI section amended in Slice 7 by [ADR 0013](0013-microfrontends-architecture.md) for Microfrontends evolution)*
+- **Status:** Accepted *(Amended: Web UI evolved to Microfrontends in Slice 7 by [ADR 0013](0013-microfrontends-architecture.md) & [ADR 0016](0016-standardize-mfes-on-react-retire-wasm-crud.md); Caddy gateway replaced in Slice 9 by [ADR 0014](0014-edge-gateway-and-lean-bff.md))*
 - **Date:** 2026-12-13
+
+> [!NOTE]
+> **Historical Record (Amended):** This ADR documents the Slice 3 baseline. In Slice 7, `rivendell-forge-web` evolved into a Module Federation App Shell with rootless Rust `static-web-server` containers ([ADR 0013](0013-microfrontends-architecture.md), standardized on React 19/TS in [ADR 0016](0016-standardize-mfes-on-react-retire-wasm-crud.md)). In Slice 9, the Caddy reverse proxy (`infra/caddy/`) was replaced by the unified Rust Edge Gateway & Lean BFF (`rivendell-forge-gateway`, [ADR 0014](0014-edge-gateway-and-lean-bff.md)). The original Slice 3 decision text is preserved below.
 
 ## Context
 

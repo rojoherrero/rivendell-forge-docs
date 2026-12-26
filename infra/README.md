@@ -20,7 +20,7 @@ Convenience scripts in `infra/`:
 
 | Field | Default Value | Where Configured |
 | --- | --- | --- |
-| **URL** | `http://localhost:8080` | Caddy Gateway |
+| **URL** | `http://localhost:8080` | `rivendell-forge-gateway` (Rust Edge Gateway & Lean BFF — `/bff/auth/*`, `/bff/health`) |
 | **Email / Username** | `elrond@rivendell.elf` | `infra/config/identity.yaml` (`bootstrap.steward_email`) |
 | **Password** | `mithril-steward-secret` | Seeded into OpenBao (`secret/forge/identity`); override via `BOOTSTRAP_STEWARD_PASSWORD` before first boot / `--reset` |
 | **Role** | `steward` | — |
@@ -28,11 +28,15 @@ Convenience scripts in `infra/`:
 Verify health through the Gateway:
 
 ```bash
-# Service readiness probes via Caddy Gateway
+# Aggregated readiness & individual service probes via rivendell-forge-gateway (:8080)
+curl -s http://localhost:8080/bff/health | jq .
 curl -s http://localhost:8080/health/identity
 curl -s http://localhost:8080/health/smiths
 curl -s http://localhost:8080/health/materials
 curl -s http://localhost:8080/health/commissions
+
+# BFF session check (returns 401 when signed out; sign in via POST /bff/auth/login or UI)
+curl -s -i http://localhost:8080/bff/auth/session
 
 # OpenBao status (unsealed & initialized)
 curl -s http://127.0.0.1:8200/v1/sys/health | jq .
@@ -82,7 +86,7 @@ On startup, the one-shot `openbao-init` container auto-initializes and unseals O
 | `commissions` | `secret/forge/commissions` | `commissions-policy` | `db_password` |
 | `gateway` | `secret/forge/gateway` | `gateway-policy` | `session_key` (32-byte AES-256-GCM BFF cookie key) |
 
-> **Why `openbao` mounts `/run/secrets-hold/*:ro`:** In Linux/Podman, a named `tmpfs` volume is unmounted (and wiped) if its active mount count reaches `0`. Holding a read-only reference on the long-lived `openbao` container keeps all five `tmpfs` volumes mounted after one-shot `openbao-init` exits and across individual service restarts (e.g., `podman-compose restart identity`).
+> **Why `openbao` mounts `/run/secrets-hold/*:ro`:** In Linux/Podman, a named `tmpfs` volume is unmounted (and wiped) if its active mount count reaches `0`. Holding a read-only reference on the long-lived `openbao` container keeps all six `tmpfs` volumes (`secrets_postgres`, `secrets_identity`, `secrets_smiths`, `secrets_materials`, `secrets_commissions`, `secrets_gateway`) mounted after one-shot `openbao-init` exits and across individual service restarts (e.g., `podman-compose restart identity`).
 
 ### Non-Secret YAML Overlays (`infra/config/`)
 
@@ -126,19 +130,19 @@ OpenTelemetry traces and OTLP structured logs are **opt-in** so the default dev 
 
 ```bash
 cd infra
-./up.sh --observability        # starts Grafana LGTM + enables OTLP traces & logs on Caddy, identity, smiths, materials, commissions
+./up.sh --observability        # starts Grafana LGTM + enables OTLP traces & logs on gateway, identity, smiths, materials, commissions
 # Open Grafana UI at http://localhost:3000 (Explore / Drilldown: Tempo Traces + Loki Logs + Prometheus)
 ```
 
 - **Grafana UI:** `http://127.0.0.1:3000` (`--profile observability` only; anonymous local Admin access enabled)
 - **Persistent telemetry storage:** Named volume `lgtm_data` mounted at `/data` persists Tempo traces, Loki logs, Prometheus metrics, and Grafana state across restarts (wiped only on `./up.sh --reset` or `./down.sh --reset`).
-- **OTLP receivers (loopback only):** `127.0.0.1:4318` (HTTP/Protobuf, used by Caddy gateway + `identity`, `smiths`, `materials`, `commissions` → `http://otel-lgtm:4318` for `/v1/traces` and `/v1/logs`) and `127.0.0.1:4317` (gRPC, available for optional local OTLP/gRPC clients)
+- **OTLP receivers (loopback only):** `127.0.0.1:4318` (HTTP/Protobuf, used by `rivendell-forge-gateway` + `identity`, `smiths`, `materials`, `commissions` → `http://otel-lgtm:4318` for `/v1/traces` and `/v1/logs`) and `127.0.0.1:4317` (gRPC, available for optional local OTLP/gRPC clients)
 - **Log correlation:** When observability is active, backend services export structured logs via OTLP/HTTP to Loki (correlated with Tempo traces in Grafana Explore) *and* keep writing daily JSONL files to `infra/logs/` enriched with top-level `trace_id` and `span_id` fields.
 - **Returning to default mode:** Run `./up.sh --no-build` (or `./down.sh`) — `otel-lgtm` stops cleanly (preserving `lgtm_data`) and all services revert to silent no-op OTLP and local-only JSONL logs.
 
 ## Local Log Files (`infra/logs/`)
 
-Application services (`identity`, `smiths`, `materials`, `commissions`) configure `logging.dir: /var/log/forge` in `infra/config/<service>.yaml` (bind-mounted from `infra/logs/` with `:z` + `keep-id:uid=65532,gid=65532` for rootless Podman `nonroot` compatibility). They tee pure structured JSON lines to both `stdout` (so `podman-compose logs` still works) and daily UTC-rolled files:
+Application services and the Rust Edge Gateway (`identity`, `smiths`, `materials`, `commissions`, `gateway`) configure `logging.dir: /var/log/forge` in `infra/config/<service>.yaml` (bind-mounted from `infra/logs/` with `:z` + `keep-id:uid=65532,gid=65532` for rootless Podman `nonroot` compatibility). They tee pure structured JSON lines to both `stdout` (so `podman-compose logs` still works) and daily UTC-rolled files (`<service>-YYYY-MM-DD.log`):
 
 - `infra/logs/identity-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/smiths-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
@@ -146,7 +150,7 @@ Application services (`identity`, `smiths`, `materials`, `commissions`) configur
 - `infra/logs/commissions-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 - `infra/logs/gateway-YYYY-MM-DD.log` *(pure JSONL, rolls automatically at UTC midnight)*
 
-Infrastructure containers (`openbao`, `openbao-init`, `postgres`, `nats`, `otel-lgtm` when enabled, `web`, `gateway`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
+Infrastructure and static-frontend containers (`openbao`, `openbao-init`, `postgres`, `nats`, `otel-lgtm` when enabled, `web`, `mf-inventory`, `mf-workforce`, `mf-commerce`) use Podman's `k8s-file` log driver (`max-size: 10mb`):
 
 - `infra/logs/openbao.log`
 - `infra/logs/openbao-init.log`
@@ -154,15 +158,19 @@ Infrastructure containers (`openbao`, `openbao-init`, `postgres`, `nats`, `otel-
 - `infra/logs/nats.log`
 - `infra/logs/otel-lgtm.log` *(only with `--observability`)*
 - `infra/logs/web.log`
-- `infra/logs/gateway.log`
+- `infra/logs/mf-inventory.log`
+- `infra/logs/mf-workforce.log`
+- `infra/logs/mf-commerce.log`
 
 Useful commands:
 
 ```bash
 # Follow today's service logs directly with jq
+tail -f infra/logs/gateway-$(date -u +%F).log | jq .
 tail -f infra/logs/identity-$(date -u +%F).log | jq .
 tail -f infra/logs/smiths-$(date -u +%F).log | jq .
 tail -f infra/logs/materials-$(date -u +%F).log | jq .
+tail -f infra/logs/commissions-$(date -u +%F).log | jq .
 
 # Rebuild and recreate services
 cd infra && ./up.sh

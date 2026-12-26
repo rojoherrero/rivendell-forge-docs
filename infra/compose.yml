@@ -138,7 +138,7 @@ services:
     ports:
       - "127.0.0.1:3000:3000" # Grafana Web UI (Explore / Drilldown: Tempo Traces + Loki Logs)
       - "127.0.0.1:4317:4317" # OTLP gRPC receiver (optional local loopback ingress)
-      - "127.0.0.1:4318:4318" # OTLP HTTP receiver (Caddy gateway + services -> otel-lgtm:4318)
+      - "127.0.0.1:4318:4318" # OTLP HTTP receiver (Rust Edge Gateway + services -> otel-lgtm:4318)
     volumes:
       - lgtm_data:/data
     networks:
