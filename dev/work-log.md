@@ -171,3 +171,21 @@
 - **Backend Language Allocation (`ADR 0015` refined):** Locked **"Perimeter & High-Integrity Ledgers in Rust / Workflows & Integrations in Go"** — **Rust** for `gateway`, `smiths`, `materials` (Slice 12 rewrite with `tonic` gRPC), `identity` (Slice 13 rewrite), and `treasury` (Slice 16); **Go** for `commissions` and `procurement` (Slice 18).
 - **ADR 0016 (`docs/adr/0016-standardize-mfes-on-react-retire-wasm-crud.md`):** Standardized all Staff Console microfrontends on **React 19 / TypeScript (`@module-federation/vite`)**, froze Go + WASM CRUD UIs (`rivendell-forge-mf-commerce` maintenance-only pending its own dedicated **Slice 14** React rewrite & `ForgeShellBridge` retirement), and reserved future WASM strictly for focused client-side compute modules.
 - **Roadmap Finalized (Slices 11–19):** Scheduled **Slice 11 — Polyglot Mutation Testing** (`cargo-mutants`, `gremlins`, `StrykerJS`), **Slice 12 — `materials` (Rust)**, **Slice 13 — `identity` (Rust)**, **Slice 14 — `mf-commerce` (React 19/TS)**, **Slice 15 — `portal` (options logged)**, **Slice 16 — `treasury` (Rust)**, **Slice 17 — Android (+ JVM PITest)**, **Slice 18 — `procurement` (Go)**, and **Slice 19 — `lorekeeper` AI**.
+
+
+---
+
+## 2026-12-26 — Slice 10 Wave 2 Complete: Go Backend Hardening, Identity Security Patch & Readable Go HTML Coverage
+
+### Summary of Changes
+- **Readable Go HTML Coverage Generator (`scripts/go-cover-html/`):**
+  - Built a multi-file, zero-dependency Go stdlib HTML coverage report generator (`go.mod`, `main.go`, `model.go`, `parser.go`, `render.go`, `render_source.go`, `styles.go`, `templates.go`, plus `parser_test.go` and `render_test.go`; all files ≤ 256 LOC).
+  - Parses `set`/`count`/`atomic` coverprofiles with accurate `-coverpkg` block merging (matching `go tool cover -func` to `0.0%` delta), strips module prefix from `go.mod`, and outputs self-contained `prefers-color-scheme` dark/light `coverage/index.html` (summary cards, grouped package/file tables with coverage bars) plus per-file highlighted source pages under `coverage/files/...` while preserving `coverage/coverage.out` and `update-coverage-badge.sh`.
+- **Infra Config Lockstep (`infra/config/commissions.yaml`):** Updated `database.sslmode` → `database.ssl_mode` for ADR 0011 parity with `identity.yaml` and `smiths.yaml`.
+- **`rivendell-forge-commissions` (Go):** Completed full Wave 2 hardening — H4 graceful shutdown order + `server.read_header_timeout: 5s`, NATS DLQ `MaxDeliver+3` retry cushion + `NakWithDelay` + `cc.Drain()`/`cc.Closed()`, read-only repo ports + `GetByIDForUpdate`/`GetByReservationIDForUpdate` + `ANY($1::uuid[])` N+1 batching, compensating `ReleaseReservation` `WithoutCancel` + patron cancel TOCTOU re-check + post-gRPC reconciliation `ERROR` logs, HTTP 500 logging + redacted `/readyz` + trailing JSON guard + OTel `req.Pattern`/`http.route`/`forge.request_id`, ADR 0011 config parity, JWKS single-flight + `io.LimitReader`, rune/overflow guards, sealed `domain.DomainEvent`, pruned unused `identity/v1` proto, and `go-cover-html` Makefile wiring (**87.0%** coverage, max file **286 LOC**, `make test-integration` & `make build-image` green).
+- **`rivendell-forge-identity` (Go — On Hold Pending Slice 13 Rust Rewrite):** Applied surgical security patch only — precomputed dummy Argon2id hash verification on `ErrNotFound` login timing guard, `jwt.WithExpirationRequired()` + nil-claim guards on `VerifyAccessToken`, and `go-cover-html` Makefile wiring (**83.7%** coverage, `make test-integration` & `make build-image` green).
+
+### Verification
+- `go -C scripts/go-cover-html vet ./...` & `test -race ./...` — PASS.
+- `rivendell-forge-commissions`: `make vet`, `make test`, `make coverage` (**87.0%**), `make test-integration` (`1.212s`), `make build-image` — all PASS.
+- `rivendell-forge-identity`: `make vet`, `make test`, `make coverage` (**83.7%**), `make test-integration` (`1.423s`), `make build-image` — all PASS.

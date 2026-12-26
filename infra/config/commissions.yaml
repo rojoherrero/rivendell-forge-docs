@@ -9,7 +9,7 @@ database:
   port: 5432
   name: rivendell_forge
   user: commissions_user
-  sslmode: disable
+  ssl_mode: disable
 
 nats:
   url: nats://nats:4222

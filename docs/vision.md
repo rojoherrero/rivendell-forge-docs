@@ -12,7 +12,7 @@ The Forge of Rivendell crafts and reforges legendary arms, armor, and artifacts 
 | --- | --- |
 | **Identity** | An authenticated account with credentials and RBAC role(s), uniquely identified by `identity_id`. |
 | **Smith** | A forge worker whose profile (specialties, forge rank, availability, active assignments) is linked to an `identity_id`. |
-| **Commission** | A patron's request to forge or reforge an item. |
+| **Commission** | A patron's request to forge a new item (tailored for **Elves, Dwarves, Men, or Hobbits** — e.g., sizing, balance, and ergonomics), **restore / reforge** battle-worn weapons, armor, or heirlooms (damaged fighting goblins, orcs, or trolls), or place a **bulk realm order** (multi-unit / batch outfitting for allied realms such as Lothlórien, Mirkwood, Lindon, Mithlond, Gondor, Rohan, or Erebor). |
 | **Schematic** | A blueprint defining required materials, skills, forging stages, and quality criteria. |
 | **Material / Ingot** | Scarce raw stock (mithril, star-iron, mallorn timber, elven silver) tracked in the Materials service. |
 | **Forge Job** | Workshop execution tracking a commission through physical stages (smelting, shaping, tempering, quenching, inscription). |
@@ -24,7 +24,7 @@ The Forge of Rivendell crafts and reforges legendary arms, armor, and artifacts 
 | `steward` | Forge administrator — onboards/deactivates identities, manages roles, oversees forge operations. |
 | `master_smith` | Senior artisan — enriches smith profiles/ranks/specialties, approves complex commissions, supervises workshop jobs. |
 | `smith` | Forge worker — updates own availability/progress and works assigned forge jobs. |
-| `patron` | External requester (Elf-lord, Ranger, emissary) — submits and tracks commissions. |
+| `patron` | External requester — **Elves, Dwarves, Men (Humans), and Hobbits** (individual heroes, Rangers, merchants, or allied realm emissaries for **Lothlórien, Mirkwood, Lindon, Mithlond**, and allied kingdoms) — submits and tracks individual, restoration, and bulk realm commissions. |
 
 ## Bounded Contexts
 
