@@ -1,6 +1,6 @@
 # Slice 11 — Polyglot Mutation Testing Plan & Wave Breakdown
 
-> **Status:** In Progress (Wave 0 Complete — Ready for Wave 1)
+> **Status:** In Progress (Waves 0–1 Complete — Ready for Wave 2)
 > **Scope:** 6 active repositories (`gateway`, `smiths`, `commissions`, `web`, `mf-inventory`, `mf-workforce`) + shared tooling & docs in `rivendell-forge-docs`.
 > **Excluded:** `rivendell-forge-identity` (on hold pending Slice 13 Rust rewrite → `cargo-mutants` in Slice 13), `rivendell-forge-materials` (frozen Swift 6 per ADR 0015 → `cargo-mutants` in Slice 12), and `rivendell-forge-mf-commerce` (frozen Go+WASM per ADR 0016 → `StrykerJS` in Slice 15).
 
@@ -52,13 +52,13 @@
 
 ---
 
-### Wave 1 — Rust Backends in Parallel (`rivendell-forge-gateway` + `rivendell-forge-smiths`)
+### Wave 1 — Rust Backends in Parallel (`rivendell-forge-gateway` + `rivendell-forge-smiths`) *(Complete)*
 **Execution:** 2 parallel subagents (disjoint repos; concrete per-repo plans saved in `<repo>/dev/slice-11-plan.md`).
-- [ ] Add `.cargo/mutants.toml` in each repo scoping to the high-leverage files in Section 2, setting `output` to `mutants/`, and documenting any genuine equivalent/tracing/display exclusions.
-- [ ] Add `make mutants` (runs `cargo mutants`, tolerates exit code `2` [missed mutants] while failing on any other non-zero exit code, then invokes `update-mutation-badge.sh --from-cargo-mutants mutants/mutants.out/outcomes.json --min-score 85`) and `make mutants-diff` (`git diff HEAD` → `cargo mutants --in-diff`) to each `Makefile`.
-- [ ] Add `mutants/` and `mutants.out/` to `.gitignore` and `.containerignore`.
-- [ ] Run baseline `make mutants`, inspect surviving mutants, add targeted unit tests to kill high-signal survivors (and fix any real bugs uncovered) until each repo reaches **≥ 85%** mutation score, and document only genuine equivalent/noisy exclusions in `.cargo/mutants.toml`.
-- [ ] **Exit Gate (both repos):** `make fmt`, `make lint`, `make test`, `make coverage` (≥ 85%), `make mutants` (**≥ 85% score, 0 timeouts**, exit `0`), `make mutants-diff` smoke check, `make test-integration` (`smiths` sequentially), `make build-image`, README mutation badge updated, `<repo>/dev/work-log.md` updated.
+- [x] Add `.cargo/mutants.toml` in each repo scoping to the high-leverage files in Section 2, setting `output` to `mutants/`, and documenting any genuine equivalent/tracing/display exclusions (zero `exclude_re` needed in both repos!).
+- [x] Add `make mutants` (runs `cargo mutants`, tolerates exit code `2` [missed mutants] while failing on any other non-zero exit code, then invokes `update-mutation-badge.sh --from-cargo-mutants mutants/mutants.out/outcomes.json --min-score 85`) and `make mutants-diff` (`git diff HEAD` → `cargo mutants --in-diff`) to each `Makefile`.
+- [x] Add `mutants/` and `mutants.out/` (plus hardened Boy Scout context exclusions including `.cargo`, `tests`, docs/dotfiles) to `.gitignore` and `.containerignore`.
+- [x] Run baseline `make mutants`, inspect surviving mutants, add targeted unit tests to kill high-signal survivors (and eliminate infinite-loop timeout patterns in `smiths/src/config/duration.rs`): `gateway` **79.9% → 95.9%** (`189/197` caught, 0 timeouts, coverage **87.7% → 90.0%**), `smiths` **97.0% → 100.0%** (`188/188` caught, 0 timeouts, coverage **87.1%**).
+- [x] **Exit Gate (both repos):** `make fmt`, `make lint`, `make test`, `make coverage` (≥ 85%), `make mutants` (**≥ 85% score, 0 timeouts**, exit `0`), `make mutants-diff` smoke check, `make test-integration` (`smiths` 2/2 in 0.63s), `make build-image` (both `gateway:local` & `smiths:local` green), README mutation badges updated, `<repo>/dev/work-log.md` updated.
 
 ---
 
