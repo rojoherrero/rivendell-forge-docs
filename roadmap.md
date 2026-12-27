@@ -203,10 +203,10 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
   - **All-in-one CNCF hub alternative:** **Microcks** (`quay.io/microcks/microcks-uber:latest-native`, ~100–200 MB vs ~400 MB–1 GB JVM) for unified OpenAPI + gRPC (+ optional AsyncAPI/NATS) mocking and contract conformance testing.
 - **Deferred trigger:** Revisit during heavy UI/MFE iteration in Slices 7/11 or when Slice 8 (`commissions`) introduces cross-service gRPC calls.
 
-### GitHub Projects Board & Issue-Driven Planning via MCP *(Logged 2026-12-20 — Future Work)*
+### GitHub Projects Board & Issue-Driven Planning via `gh` CLI *(Logged 2026-12-20; Updated 2026-12-27 — Future Work)*
 - **Goal:** Complement or replace repo-local `plans/` & `plan/` tracking with a cross-repo **GitHub Projects v2** board (epics, sub-issues, status columns, and slice iterations across `rivendell-forge-*`).
-- **Current MCP capability:** The loaded `github` MCP server already supports GitHub Issues & Sub-issues (`issue_write`, `sub_issue_write`, `list_issues`, `search_issues`), but does **not** currently expose Projects v2 (`projects_*`) tools.
+- **Tooling (`gh` CLI):** Replaced `github-mcp-server` with the native **`gh` CLI**, which supports both GitHub Issues (`gh issue`, plus `gh api` for sub-issues) and GitHub Projects v2 (`gh project create` / `item-add` / `item-edit` / `field-create`) without running a container or MCP server.
 - **Candidate approaches when pursued:**
-  - **Option A — Enable `projects` toolset on `github-mcp-server`:** Set `GITHUB_TOOLSETS=default,projects` (or `--toolsets=default,projects`) in the MCP server config and grant the PAT `project` scope *(note: user-owned personal Projects v2 require a classic PAT with `project` scope; fine-grained PATs currently only cover org-owned projects)* for full direct board/status/field automation.
-  - **Option B — Zero-MCP-change Issues + Auto-Add:** Create a GitHub Project in the web UI with **Workflows → Auto-add to project** enabled for `rivendell-forge-*` repos, and drive parent Slice Epics + Sub-issues through the existing `issue_write` / `sub_issue_write` MCP tools.
+  - **Option A — Direct `gh project` + `gh issue` automation:** Ensure `gh` auth includes the `project` scope (`gh auth refresh -s project`) for full CLI-driven board, status column, and iteration field automation across `rivendell-forge-*`.
+  - **Option B — Issues via `gh issue` + Project Auto-Add:** Create a GitHub Project in the web UI with **Workflows → Auto-add to project** enabled for `rivendell-forge-*` repos, and drive parent Slice Epics + Sub-issues through `gh issue` / `gh api`.
 - **Hybrid convention to decide:** Keep architectural truth (`adr/`, `specs/`, `proto/`, `openapi/`) in Git, and use GitHub Projects / Issues for live task tracking, wave checklists, and cross-repo progress.
