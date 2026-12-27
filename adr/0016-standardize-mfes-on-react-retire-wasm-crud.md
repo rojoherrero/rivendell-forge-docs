@@ -22,7 +22,7 @@ Although `mf-commerce` succeeded in proving framework-agnostic MFE mounting with
    - Do **not** build new CRUD microfrontends in WebAssembly.
    - `rivendell-forge-mf-commerce` enters **maintenance-only mode** (critical bug/contract fixes only; skip non-essential WASM refactoring during Slice 10) until rewritten.
 3. **Schedule Dedicated Rewrite of `rivendell-forge-mf-commerce` in React 19 / TypeScript (Slice 15):**
-   - Schedule the rewrite of `rivendell-forge-mf-commerce` in [dev/roadmap.md](../../dev/roadmap.md) as its own full slice — **Slice 15** (right after Slice 14 Playwright Browser E2E establishes a black-box regression net, and ahead of Slice 16 `portal` and Slice 17 `treasury`).
+   - Schedule the rewrite of `rivendell-forge-mf-commerce` in [roadmap.md](../roadmap.md) as its own full slice — **Slice 15** (right after Slice 14 Playwright Browser E2E establishes a black-box regression net, and ahead of Slice 16 `portal` and Slice 17 `treasury`).
    - Rewrite `rivendell-forge-mf-commerce` in-place from Go + WASM to React 19 / TypeScript (`@module-federation/vite`, `openapi-typescript`, TanStack Query, `forge_shell/ui`, rootless `static-web-server` v3) preserving 100% Staff Commissions functionality and laying the clean foundation for Slice 17 Treasury views.
    - Retire the unused `ForgeShellBridge` / `<ImperativeRemoteMount>` / `forge_shell/bridge` plumbing from `rivendell-forge-web` and `contracts/mfe/forge-shell-v1.d.ts` once `mf-commerce` is rewritten (no non-React remotes remain).
 4. **Reserve WebAssembly Strictly for Focused Compute Modules (Planned in Slice 17):**

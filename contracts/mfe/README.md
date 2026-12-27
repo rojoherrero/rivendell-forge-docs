@@ -1,6 +1,6 @@
 # Microfrontend Contracts (`contracts/mfe/`)
 
-Canonical frontend contracts shared between the Staff Console Host (`rivendell-forge-web`) and independent Microfrontend Remotes (`rivendell-forge-mf-*`), per [ADR 0013](../../docs/adr/0013-microfrontends-architecture.md) and [Spec 007](../../specs/007-microfrontends.md).
+Canonical frontend contracts shared between the Staff Console Host (`rivendell-forge-web`) and independent Microfrontend Remotes (`rivendell-forge-mf-*`), per [ADR 0013](../../adr/0013-microfrontends-architecture.md) and [Spec 007](../../specs/007-microfrontends.md).
 
 ## Files
 

@@ -2,12 +2,12 @@
 
 > [!NOTE]
 > **Post-Slice 7 Amendments:**
-> - **Slice 9 ([ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md), [Spec 009](009-edge-gateway-bff.md)):** Caddy (`:8080`) was replaced by Rust `rivendell-forge-gateway` with `HttpOnly` cookie BFF auth (`/bff/auth/*`, `/bff/health`) — browser `sessionStorage` token handling was removed from `rivendell-forge-web`.
+> - **Slice 9 ([ADR 0014](../adr/0014-edge-gateway-and-lean-bff.md), [Spec 009](009-edge-gateway-bff.md)):** Caddy (`:8080`) was replaced by Rust `rivendell-forge-gateway` with `HttpOnly` cookie BFF auth (`/bff/auth/*`, `/bff/health`) — browser `sessionStorage` token handling was removed from `rivendell-forge-web`.
 > - **Slice 10:** `DrawerShell` was retired from `forge_shell/ui` and `contracts/mfe/` in favor of centered `ModalShell` (`size="detail"`) modals.
-> - **[ADR 0016](../docs/adr/0016-standardize-mfes-on-react-retire-wasm-crud.md):** Go+WASM `rivendell-forge-mf-commerce` is **frozen** and scheduled for an in-place React 19/TS rewrite in **Slice 15**, which will retire `forge_shell/bridge` (`ForgeShellBridge` / `<ImperativeRemoteMount>`).
+> - **[ADR 0016](../adr/0016-standardize-mfes-on-react-retire-wasm-crud.md):** Go+WASM `rivendell-forge-mf-commerce` is **frozen** and scheduled for an in-place React 19/TS rewrite in **Slice 15**, which will retire `forge_shell/bridge` (`ForgeShellBridge` / `<ImperativeRemoteMount>`).
 
-> **Status:** Implemented (2026-12-24) *(Decisions locked in [ADR 0013](../docs/adr/0013-microfrontends-architecture.md))*  
-> **Depends on:** [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0013](../docs/adr/0013-microfrontends-architecture.md).
+> **Status:** Implemented (2026-12-24) *(Decisions locked in [ADR 0013](../adr/0013-microfrontends-architecture.md))*  
+> **Depends on:** [ADR 0002](../adr/0002-polyrepo-and-contracts.md), [ADR 0009](../adr/0009-web-ui-and-gateway-baseline.md), [ADR 0013](../adr/0013-microfrontends-architecture.md).
 
 ---
 

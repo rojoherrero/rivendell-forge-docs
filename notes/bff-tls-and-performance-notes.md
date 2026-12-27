@@ -1,6 +1,6 @@
 # Edge Gateway + Lean BFF — TLS & Performance Trade-Offs
 
-> **Context:** Notes captured during Slice 9.0 design alignment for replacing `caddy:2-alpine` (`:8080`) with the unified Rust Edge Gateway + Token-Handler BFF (`rivendell-forge-gateway`, [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md), [Spec 009](../specs/009-edge-gateway-bff.md)).
+> **Context:** Notes captured during Slice 9.0 design alignment for replacing `caddy:2-alpine` (`:8080`) with the unified Rust Edge Gateway + Token-Handler BFF (`rivendell-forge-gateway`, [ADR 0014](../adr/0014-edge-gateway-and-lean-bff.md), [Spec 009](../specs/009-edge-gateway-bff.md)).
 
 ---
 

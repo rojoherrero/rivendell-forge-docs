@@ -57,7 +57,7 @@ cd infra && ./up.sh --reset
 
 ## Secrets Vault (OpenBao) & Per-Service Configuration
 
-See [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md) for the full design.
+See [ADR 0011](../adr/0011-config-and-secrets-vault.md) for the full design.
 
 ### OpenBao Web UI & CLI
 

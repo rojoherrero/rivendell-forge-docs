@@ -2,8 +2,8 @@
 set -eu
 
 # Creates per-microservice schemas and least-privilege roles inside the single
-# local Postgres instance (see docs/adr/0004-local-infra-and-messaging-reliability.md
-# and docs/adr/0011-config-and-secrets-vault.md).
+# local Postgres instance (see adr/0004-local-infra-and-messaging-reliability.md
+# and adr/0011-config-and-secrets-vault.md).
 #
 # Supports standard *_FILE secret mounts (used with OpenBao in compose.yml) with
 # automatic fallback to direct environment variables (used by compose.test.yml).

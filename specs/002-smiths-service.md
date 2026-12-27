@@ -5,7 +5,7 @@
 - **Language:** Rust
 - **Repository:** `rivendell-forge-smiths`
 - **Default Local Port:** `8082`
-- **Related ADRs:** [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md)
+- **Related ADRs:** [ADR 0001](../adr/0001-tech-stack-and-messaging.md), [ADR 0002](../adr/0002-polyrepo-and-contracts.md), [ADR 0003](../adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../adr/0005-service-internal-architecture.md), [ADR 0007](../adr/0007-rust-service-stack-and-testing.md)
 - **Contracts:** [OpenAPI](../openapi/smiths-v1.yaml) | [Protobuf Events](../proto/forge/smiths/v1/events.proto) | [Consumed Identity Events](../proto/forge/identity/v1/events.proto)
 
 ---

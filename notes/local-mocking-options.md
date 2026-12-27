@@ -1,7 +1,7 @@
 # Local Mocking Options for Focused Development
 
-> **Status:** Icebox / Future Work (Logged 2026-12-19; tracked in [dev/roadmap.md](roadmap.md))  
-> **Context:** As **The Forge of Rivendell** grows from 3 backend services + 1 web app to 7+ polyglot services (Go, Rust, Swift 6, React/MFEs), booting and rebuilding the entire stack during day-to-day development becomes slow and resource-heavy. This document captures practical mocking patterns and compares **Prism**, **GripMock**, and **Microcks** against our architecture (`openapi/*.yaml`, Buf `proto/`, NATS JetStream, Ed25519 JWKS, and low-RAM / non-JVM goals from [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md)).
+> **Status:** Icebox / Future Work (Logged 2026-12-19; tracked in [roadmap.md](../roadmap.md))  
+> **Context:** As **The Forge of Rivendell** grows from 3 backend services + 1 web app to 7+ polyglot services (Go, Rust, Swift 6, React/MFEs), booting and rebuilding the entire stack during day-to-day development becomes slow and resource-heavy. This document captures practical mocking patterns and compares **Prism**, **GripMock**, and **Microcks** against our architecture (`openapi/*.yaml`, Buf `proto/`, NATS JetStream, Ed25519 JWKS, and low-RAM / non-JVM goals from [ADR 0001](../adr/0001-tech-stack-and-messaging.md)).
 
 ---
 
@@ -26,7 +26,7 @@ Building and maintaining a hand-written mock binary for every microservice doubl
 - **Note:** `infra/up.sh` already supports starting subsets without rebuilding untouched images (e.g., `./up.sh --no-build identity smiths`).
 
 ### Pattern C — In-Memory `--mock` Mode Inside Each Service *(Not Recommended)*
-- Although every service follows Pragmatic Hexagonal Architecture ([ADR 0005](../docs/adr/0005-service-internal-architecture.md)) and already has unit-test fakes, promoting test fakes into a runnable `--mock` server requires maintaining pagination, filtering, auth, and side effects in *two* implementations per language (Go, Rust, Swift)—and still requires compiling/running each runtime.
+- Although every service follows Pragmatic Hexagonal Architecture ([ADR 0005](../adr/0005-service-internal-architecture.md)) and already has unit-test fakes, promoting test fakes into a runnable `--mock` server requires maintaining pagination, filtering, auth, and side effects in *two* implementations per language (Go, Rust, Swift)—and still requires compiling/running each runtime.
 
 ---
 

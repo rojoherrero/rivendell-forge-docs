@@ -26,7 +26,7 @@ Although `rivendell-forge-materials` was implemented cleanly and meets every qua
      - **Go ([ADR 0006](0006-go-service-stack-and-testing.md)) — Workflows, Orchestration & External Integrations:** `commissions` (multi-service order workflow & gRPC client) and `procurement` (Slice 18 — external supplier POs & delivery tracking).
      - *(Slice 19 `lorekeeper` AI may evaluate Python separately when scoped.)*
 3. **Schedule Contract-Preserving Rewrites of `rivendell-forge-materials` (Slice 12) and `rivendell-forge-identity` (Slice 13) in Rust:**
-   - Schedule the rewrite of `rivendell-forge-materials` in [dev/roadmap.md](../../dev/roadmap.md) as **Slice 12** in **Rust** (`axum` + `tonic` + `sqlx` + `async-nats` + `prost`), preserving real cross-language Go (`commissions`) → Rust (`materials`) internal gRPC `:9093` interoperability.
+   - Schedule the rewrite of `rivendell-forge-materials` in [roadmap.md](../roadmap.md) as **Slice 12** in **Rust** (`axum` + `tonic` + `sqlx` + `async-nats` + `prost`), preserving real cross-language Go (`commissions`) → Rust (`materials`) internal gRPC `:9093` interoperability.
    - Schedule the rewrite of `rivendell-forge-identity` as **Slice 13** in **Rust** ahead of Slice 15 public self-registration so `POST /v1/auth/register` is built directly on Rust.
    - Preserve 100% of external and internal contracts so zero downstream changes are required in `commissions`, `gateway`, `mf-inventory`, or `web`:
      - REST contract (`openapi/materials-v1.yaml` on `:8083`) and internal gRPC contract (`proto/forge/materials/v1/{service,events}.proto` on `:9093`).

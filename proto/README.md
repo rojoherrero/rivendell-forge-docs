@@ -1,6 +1,6 @@
 # Protobuf Event Contracts (`proto/`)
 
-Authoritative async event schemas for **The Forge of Rivendell**, managed with [Buf](https://buf.build/) (see [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md)).
+Authoritative async event schemas for **The Forge of Rivendell**, managed with [Buf](https://buf.build/) (see [ADR 0002](../adr/0002-polyrepo-and-contracts.md)).
 
 ## Naming & NATS Subject Conventions
 

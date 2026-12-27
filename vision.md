@@ -28,7 +28,7 @@ The Forge of Rivendell crafts and reforges legendary arms, armor, and artifacts 
 
 ## Bounded Contexts
 
-*(See [dev/roadmap.md](../dev/roadmap.md) for the incremental slice schedule, tech stack summary, and platform milestones.)*
+*(See [roadmap.md](roadmap.md) for the incremental slice schedule, tech stack summary, and platform milestones.)*
 
 - **Identity (`identity`):** Authentication (Argon2id), short-lived Ed25519 Access JWTs + JWKS, revocable DB-backed Refresh Tokens, RBAC roles, and identity lifecycle events.
 - **Smiths / Workforce (`smiths`):** Forge worker roster, specialties, ranks, and availability; auto-provisioned and deactivated via Identity events and enriched via REST API.

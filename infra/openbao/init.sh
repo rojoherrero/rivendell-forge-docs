@@ -2,7 +2,7 @@
 set -eu
 
 # One-shot OpenBao bootstrap and secret renderer for The Forge of Rivendell
-# (see docs/adr/0011-config-and-secrets-vault.md).
+# (see adr/0011-config-and-secrets-vault.md).
 #
 # Responsibilities:
 #   1. Auto-initialize and unseal OpenBao on first boot (local dev bootstrap file

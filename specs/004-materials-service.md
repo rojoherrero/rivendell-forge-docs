@@ -1,10 +1,10 @@
 # Slice 3 (Part 2) Spec — Materials Service (`rivendell-forge-materials`, Swift)
 
 > [!NOTE]
-> **Current Status (Frozen — Maintenance Only):** Per [ADR 0015](../docs/adr/0015-consolidate-backend-to-go-and-rust.md), the Swift 6 implementation of `rivendell-forge-materials` is **frozen (maintenance-only)** and scheduled for an in-place **Rust rewrite in Slice 12** preserving 100% REST/gRPC/Postgres/NATS/OTel parity. The historical Slice 3 spec is preserved below.
+> **Current Status (Frozen — Maintenance Only):** Per [ADR 0015](../adr/0015-consolidate-backend-to-go-and-rust.md), the Swift 6 implementation of `rivendell-forge-materials` is **frozen (maintenance-only)** and scheduled for an in-place **Rust rewrite in Slice 12** preserving 100% REST/gRPC/Postgres/NATS/OTel parity. The historical Slice 3 spec is preserved below.
 
 > **Status:** Implemented  
-> **Depends on:** [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0010](../docs/adr/0010-swift-service-stack-and-testing.md).
+> **Depends on:** [ADR 0004](../adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../adr/0005-service-internal-architecture.md), [ADR 0008](../adr/0008-internal-grpc-boundary.md), [ADR 0010](../adr/0010-swift-service-stack-and-testing.md).
 
 ## 1. Purpose & Bounded Context
 

@@ -1,10 +1,10 @@
 # Slice 3 Spec — Single-Origin Gateway & Forge Web UI (`rivendell-forge-web`)
 
 > [!NOTE]
-> **Historical Baseline (Superseded):** The monolithic SPA and Caddy reverse proxy documented here were superseded by [Spec 007](007-microfrontends.md) / [ADR 0013](../docs/adr/0013-microfrontends-architecture.md) (Microfrontends Staff Console on `static-web-server` v3) and [Spec 009](009-edge-gateway-bff.md) / [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md) (Rust Edge Gateway `rivendell-forge-gateway` + `HttpOnly` cookie BFF + `/bff/health`), with Slice 10 UI updates retiring drawers in favor of centered `ModalShell` detail modals and moving service health into a top-right popover. The historical Slice 3 spec is preserved below.
+> **Historical Baseline (Superseded):** The monolithic SPA and Caddy reverse proxy documented here were superseded by [Spec 007](007-microfrontends.md) / [ADR 0013](../adr/0013-microfrontends-architecture.md) (Microfrontends Staff Console on `static-web-server` v3) and [Spec 009](009-edge-gateway-bff.md) / [ADR 0014](../adr/0014-edge-gateway-and-lean-bff.md) (Rust Edge Gateway `rivendell-forge-gateway` + `HttpOnly` cookie BFF + `/bff/health`), with Slice 10 UI updates retiring drawers in favor of centered `ModalShell` detail modals and moving service health into a top-right popover. The historical Slice 3 spec is preserved below.
 
 > **Status:** Implemented *(Slice 3 Parts 1 & 2)*  
-> **Depends on:** [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [Spec 001](001-identity-service.md), [Spec 002](002-smiths-service.md), [Spec 004](004-materials-service.md), [openapi/identity-v1.yaml](../openapi/identity-v1.yaml), [openapi/smiths-v1.yaml](../openapi/smiths-v1.yaml), [openapi/materials-v1.yaml](../openapi/materials-v1.yaml).
+> **Depends on:** [ADR 0009](../adr/0009-web-ui-and-gateway-baseline.md), [Spec 001](001-identity-service.md), [Spec 002](002-smiths-service.md), [Spec 004](004-materials-service.md), [openapi/identity-v1.yaml](../openapi/identity-v1.yaml), [openapi/smiths-v1.yaml](../openapi/smiths-v1.yaml), [openapi/materials-v1.yaml](../openapi/materials-v1.yaml).
 
 ## 1. Goals
 

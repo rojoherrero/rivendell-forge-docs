@@ -16,18 +16,20 @@ Central documentation, contracts, and local-infrastructure hub for **The Forge o
 ```text
 .
 ├── AGENTS.md                  # Cross-repo AI engineering playbook & conventions
-├── docs/
-│   ├── vision.md              # Domain vision, roles & ubiquitous language
-│   ├── retrospectives.md      # Post-slice AI engineering lessons & pitfalls
-│   └── adr/                   # Architecture Decision Records
+├── vision.md                  # Domain vision, roles & ubiquitous language
+├── roadmap.md                 # Single-source-of-truth slice schedule & icebox
+├── CHANGELOG.md               # Cross-repo changelog & milestone log
+├── retrospectives.md          # Post-slice AI engineering lessons & pitfalls
+├── adr/                       # Architecture Decision Records
 ├── specs/                     # Work done: living specifications of implemented services
+├── plans/                     # Active cross-repo slice plans (removed once done)
+├── notes/                     # Durable reference notes & icebox research
 ├── proto/                     # Shared Protobuf event & gRPC contracts (Buf)
 ├── openapi/                   # REST/JSON OpenAPI specs per service
 ├── contracts/                 # Shared MFE TypeScript & theme CSS contracts
 ├── bruno/                     # Native Bruno API collections & manual test recipes
 ├── scripts/                   # Shared tooling (coverage badges, Go HTML coverage)
-├── infra/                     # Shared local Podman Compose (Postgres + NATS + OpenBao + Grafana LGTM + Rust Edge Gateway)
-└── dev/                       # Work to be done: roadmap (with icebox) & active/planned slices
+└── infra/                     # Shared local Podman Compose (Postgres + NATS + OpenBao + Grafana LGTM + Rust Edge Gateway)
 ```
 
 ## Service & Microfrontend Repositories (Polyrepo under `rivendell-project/`)
@@ -46,7 +48,7 @@ Each service and microfrontend lives in its own sibling repository under `rivend
 | [`rivendell-forge-mf-workforce`](https://github.com/rojoherrero/rivendell-forge-mf-workforce) | 7 | React 19 / TS | ![Coverage](https://img.shields.io/badge/coverage-97.5%25-brightgreen) | Workforce MFE Remote (`/mf/workforce/*` — Forge Roster, Workbench, Identity Directory) |
 | [`rivendell-forge-mf-commerce`](https://github.com/rojoherrero/rivendell-forge-mf-commerce) | 8.2 | Go + WASM *(rewriting in React/TS in Slice 15)* | ![Coverage](https://img.shields.io/badge/coverage-97.3%25-brightgreen) | Commerce MFE Remote (`/mf/commerce/*` — Staff Commissions & future Slice 17 Treasury/Billing) |
 
-*Upcoming slices (see [dev/roadmap.md](dev/roadmap.md)):* Polyglot Mutation Testing (Slice 11), Rewrite `rivendell-forge-materials` in Rust (Slice 12), Rewrite `rivendell-forge-identity` in Rust (Slice 13), Playwright Browser E2E & Frontend Audit (Slice 14), Rewrite `rivendell-forge-mf-commerce` in React/TS (Slice 15), Patron Portal `rivendell-forge-portal` (Slice 16), `treasury` in Rust (Slice 17), Native Android App `rivendell-forge-android` (Slice 18), `procurement` in Go (Slice 19), `lorekeeper` AI (Slice 20). *(Slices 4–10 complete.)*
+*Upcoming slices (see [roadmap.md](roadmap.md)):* Polyglot Mutation Testing (Slice 11), Rewrite `rivendell-forge-materials` in Rust (Slice 12), Rewrite `rivendell-forge-identity` in Rust (Slice 13), Playwright Browser E2E & Frontend Audit (Slice 14), Rewrite `rivendell-forge-mf-commerce` in React/TS (Slice 15), Patron Portal `rivendell-forge-portal` (Slice 16), `treasury` in Rust (Slice 17), Native Android App `rivendell-forge-android` (Slice 18), `procurement` in Go (Slice 19), `lorekeeper` AI (Slice 20). *(Slices 4–10 complete.)*
 
 ## Running Locally & Default Login
 

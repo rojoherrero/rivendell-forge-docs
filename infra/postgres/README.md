@@ -1,6 +1,6 @@
 # Connecting to Local PostgreSQL (DBeaver, psql, etc.)
 
-In the local Compose stack (`infra/compose.yml`), PostgreSQL passwords are auto-generated and stored in **OpenBao** (`secret/forge/postgres`) rather than hardcoded in source or Compose files (see [ADR 0011](../../docs/adr/0011-config-and-secrets-vault.md)).
+In the local Compose stack (`infra/compose.yml`), PostgreSQL passwords are auto-generated and stored in **OpenBao** (`secret/forge/postgres`) rather than hardcoded in source or Compose files (see [ADR 0011](../../adr/0011-config-and-secrets-vault.md)).
 
 ## Connection Settings
 

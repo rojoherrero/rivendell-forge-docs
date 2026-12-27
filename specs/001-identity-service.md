@@ -1,14 +1,14 @@
 # Spec 001: Identity Service (`rivendell-forge-identity`)
 
 > [!NOTE]
-> **Current Status (Updated Slice 10):** The Go implementation of `rivendell-forge-identity` is **on hold (bug & security fixes only)** pending an in-place **Rust rewrite in Slice 13** (ahead of Slice 16 public `POST /v1/auth/register`). Since Slice 1, configuration & secrets moved to YAML + OpenBao ([ADR 0011](../docs/adr/0011-config-and-secrets-vault.md)), OTel OTLP/HTTP observability was added in Slice 6 ([Spec 006](006-opentelemetry-observability.md)), and edge routing moved from Caddy to `rivendell-forge-gateway` (`:8080`) in Slice 9 ([Spec 009](009-edge-gateway-bff.md)). The historical Slice 1–3 spec is preserved below.
+> **Current Status (Updated Slice 10):** The Go implementation of `rivendell-forge-identity` is **on hold (bug & security fixes only)** pending an in-place **Rust rewrite in Slice 13** (ahead of Slice 16 public `POST /v1/auth/register`). Since Slice 1, configuration & secrets moved to YAML + OpenBao ([ADR 0011](../adr/0011-config-and-secrets-vault.md)), OTel OTLP/HTTP observability was added in Slice 6 ([Spec 006](006-opentelemetry-observability.md)), and edge routing moved from Caddy to `rivendell-forge-gateway` (`:8080`) in Slice 9 ([Spec 009](009-edge-gateway-bff.md)). The historical Slice 1–3 spec is preserved below.
 
 - **Status:** Implemented *(Slice 1 + Slice 2.5 Transactional Outbox + Slice 3 `GET /v1/identities`)*
 - **Slice:** Slice 1 *(hardened in Slices 2.5 & 3)*
 - **Language:** Go
 - **Repository:** `rivendell-forge-identity`
 - **Default Local Port:** `8081` (behind `:8080` Caddy Gateway)
-- **Related ADRs:** [ADR 0001](../docs/adr/0001-tech-stack-and-messaging.md), [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md)
+- **Related ADRs:** [ADR 0001](../adr/0001-tech-stack-and-messaging.md), [ADR 0002](../adr/0002-polyrepo-and-contracts.md), [ADR 0003](../adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../adr/0004-local-infra-and-messaging-reliability.md)
 - **Contracts:** [OpenAPI](../openapi/identity-v1.yaml) | [Protobuf Events](../proto/forge/identity/v1/events.proto)
 
 ---

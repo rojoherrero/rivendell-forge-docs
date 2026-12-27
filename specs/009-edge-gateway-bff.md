@@ -1,7 +1,7 @@
 # Slice 9 Spec — Unified Rust Edge Gateway & Lean BFF (`rivendell-forge-gateway`)
 
-> **Status:** Implemented (2026-12-25) *(Decisions locked in [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md))*  
-> **Depends on:** [ADR 0002](../docs/adr/0002-polyrepo-and-contracts.md), [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0007](../docs/adr/0007-rust-service-stack-and-testing.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md), [ADR 0013](../docs/adr/0013-microfrontends-architecture.md), [ADR 0014](../docs/adr/0014-edge-gateway-and-lean-bff.md).
+> **Status:** Implemented (2026-12-25) *(Decisions locked in [ADR 0014](../adr/0014-edge-gateway-and-lean-bff.md))*  
+> **Depends on:** [ADR 0002](../adr/0002-polyrepo-and-contracts.md), [ADR 0003](../adr/0003-auth-and-workforce-boundary.md), [ADR 0005](../adr/0005-service-internal-architecture.md), [ADR 0007](../adr/0007-rust-service-stack-and-testing.md), [ADR 0011](../adr/0011-config-and-secrets-vault.md), [ADR 0012](../adr/0012-opentelemetry-and-distributed-observability.md), [ADR 0013](../adr/0013-microfrontends-architecture.md), [ADR 0014](../adr/0014-edge-gateway-and-lean-bff.md).
 
 ---
 

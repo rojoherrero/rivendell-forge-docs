@@ -1,10 +1,10 @@
 # Slice 8 Spec — Commissions Service (`rivendell-forge-commissions`, Go)
 
 > [!NOTE]
-> **Post-Slice 8 Updates:** In Slice 9 ([Spec 009](009-edge-gateway-bff.md)), edge routing migrated from Caddy to Rust `rivendell-forge-gateway` (`:8080`). Per [ADR 0016](../docs/adr/0016-standardize-mfes-on-react-retire-wasm-crud.md), the Go+WASM `rivendell-forge-mf-commerce` remote is **frozen** and scheduled for an in-place React 19/TS rewrite in **Slice 15**.
+> **Post-Slice 8 Updates:** In Slice 9 ([Spec 009](009-edge-gateway-bff.md)), edge routing migrated from Caddy to Rust `rivendell-forge-gateway` (`:8080`). Per [ADR 0016](../adr/0016-standardize-mfes-on-react-retire-wasm-crud.md), the Go+WASM `rivendell-forge-mf-commerce` remote is **frozen** and scheduled for an in-place React 19/TS rewrite in **Slice 15**.
 
 > **Status:** Implemented (Slice 8.1 Backend Verified 2026-12-24; Slice 8.2 Go+WASM MFE Verified 2026-12-25)  
-> **Depends on:** [ADR 0003](../docs/adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../docs/adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../docs/adr/0005-service-internal-architecture.md), [ADR 0006](../docs/adr/0006-go-service-stack-and-testing.md), [ADR 0008](../docs/adr/0008-internal-grpc-boundary.md), [ADR 0009](../docs/adr/0009-web-ui-and-gateway-baseline.md), [ADR 0011](../docs/adr/0011-config-and-secrets-vault.md), [ADR 0012](../docs/adr/0012-opentelemetry-and-distributed-observability.md).
+> **Depends on:** [ADR 0003](../adr/0003-auth-and-workforce-boundary.md), [ADR 0004](../adr/0004-local-infra-and-messaging-reliability.md), [ADR 0005](../adr/0005-service-internal-architecture.md), [ADR 0006](../adr/0006-go-service-stack-and-testing.md), [ADR 0008](../adr/0008-internal-grpc-boundary.md), [ADR 0009](../adr/0009-web-ui-and-gateway-baseline.md), [ADR 0011](../adr/0011-config-and-secrets-vault.md), [ADR 0012](../adr/0012-opentelemetry-and-distributed-observability.md).
 
 ---
 
