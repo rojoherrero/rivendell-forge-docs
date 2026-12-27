@@ -1,5 +1,20 @@
 # Changelog — `rivendell-forge-docs`
 
+## 2026-12-27 — Slice 11 Complete: Polyglot Mutation Testing (`cargo-mutants`, `gremlins`, `StrykerJS`) & GitHub Project Workflow
+
+### Summary of Changes
+- **Wave 0 — Shared Automation & Contracts:** Added `scripts/update-mutation-badge.sh` + `scripts/test-update-mutation-badge.sh` (supporting `cargo-mutants`, `gremlins`, and `StrykerJS` with `--min-score 85` gate) and published shared `contracts/mfe/stryker-jsx-ignorer.mjs` (`jsx-ui-attributes` custom StrykerJS ignorer).
+- **Wave 1 — Rust Backends (`cargo-mutants`):** Wired `.cargo/mutants.toml`, `make mutants`, and `make mutants-diff` across `rivendell-forge-gateway` (**79.9% → 95.9%** mutation, **90.0%** coverage, 0 timeouts) and `rivendell-forge-smiths` (**97.0% → 100.0%** mutation, **87.1%** coverage, 0 timeouts).
+- **Wave 2 — Go Backend (`gremlins`, Ticket `#17` / `commissions#2`):** Wired `.gremlins.yaml`, `make mutants`, and `make mutants-diff` in `rivendell-forge-commissions` (**78.1% → 97.7%** efficacy, **87.6%** coverage, 0 timeouts, integration & OCI image green).
+- **Wave 3 — TypeScript / React Frontends (`StrykerJS 10.2.0`, Tickets `#18`–`#20`):** Wired containerized `StrykerJS` (`concurrency: 4`, synced `stryker-jsx-ignorer.mjs`), `make mutants`, and `make mutants-diff` in parallel across `rivendell-forge-web` (**93.2%** mutation, **99.7%** coverage, 0 timeouts), `rivendell-forge-mf-inventory` (**51.8% → 98.2%** mutation, **100.0%** coverage, 0 timeouts), and `rivendell-forge-mf-workforce` (**51.5% → 95.5%** mutation, **99.9%** coverage, 0 timeouts).
+- **GitHub Project `#4` & Worktree / PR Workflow:** Created centralized cross-repo GitHub Project board (`The Forge of Rivendell #4`), added `scripts/worktree.sh` (`.worktrees/<short-repo>-<issue>` + `.worktrees/rivendell-forge-docs` symlink), slimmed `roadmap.md` into a lightweight architecture & milestone index (PR `#22`), and retired completed `plans/slice-11-mutation-testing.md`.
+- **Wave 4 Closeout (Ticket `#3`):** Added **Mutation** column with synced badges to `README.md`, documented the polyglot mutation standard (`>= 85%`) in `AGENTS.md`, marked Slice 11 Complete and promoted **Slice 12 (`rivendell-forge-materials` in Rust, `#4`)** as Up Next in `roadmap.md`, and appended Slice 11 learnings to `retrospectives.md`.
+
+### Verification
+- All 6 active repositories pass full lint/vet/typecheck, unit tests, `make coverage` (`>= 85%`), `make mutants` (`>= 85%`, **0 timeouts**), `make mutants-diff`, integration tests (`smiths`, `commissions`), and `make build-image`.
+
+---
+
 ## 2026-12-26 — Slice 10 Wave 4 & Slice 10 Complete: Docs, Infra, Bruno & Live Full-Stack E2E Verification
 
 ### Summary of Changes
