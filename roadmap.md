@@ -1,7 +1,7 @@
 # Architecture & Incremental Roadmap
 
 > Active working document tracking the agreed architecture, vertical-slice checklist, and next milestones for **The Forge of Rivendell**.
-> Live cross-repo execution board: **[GitHub Project — The Forge of Rivendell (#4)](https://github.com/users/rojoherrero/projects/4)** (Slice Epics in `rivendell-forge-docs` + linked Sub-issues per target repo).
+> Live cross-repo execution board: **[GitHub Project — The Forge of Rivendell (#4)](https://github.com/users/rojoherrero/projects/4)** (all Slice Epics & linked Sub-issues centralized in `rivendell-forge-docs` for single monotonic numbering, tagged by `Target Repo`).
 
 > [!IMPORTANT]
 > **Active Slice:** [**Slice 11 — Polyglot Mutation Testing (`cargo-mutants`, `gremlins`, `StrykerJS`)**](#active-slice)

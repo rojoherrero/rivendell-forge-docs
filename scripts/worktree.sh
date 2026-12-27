@@ -10,8 +10,8 @@
 #   worktree.sh list
 #
 # Examples:
-#   worktree.sh add commissions 1 chore/1-gremlins-mutants
-#   worktree.sh remove commissions 1 --delete-branch
+#   worktree.sh add commissions 17 chore/17-gremlins-mutants
+#   worktree.sh remove commissions 17 --delete-branch
 #   worktree.sh list
 set -euo pipefail
 
@@ -53,7 +53,7 @@ cmd_add() {
   local base="${4:-main}"
 
   if [[ ! "${branch}" =~ ^(feat|fix|chore|refactor|docs|test|ci|perf|build)/[0-9]+-[a-z0-9._-]+$ ]]; then
-    echo "Error: branch '${branch}' must follow <type>/<issue>-<slug> (e.g., chore/1-gremlins-mutants)" >&2
+    echo "Error: branch '${branch}' must follow <type>/<issue>-<slug> (e.g., chore/17-gremlins-mutants)" >&2
     exit 1
   fi
 
