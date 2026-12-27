@@ -1,6 +1,7 @@
 # Architecture & Incremental Roadmap
 
 > Active working document tracking the agreed architecture, vertical-slice checklist, and next milestones for **The Forge of Rivendell**.
+> Live cross-repo execution board: **[GitHub Project — The Forge of Rivendell (#4)](https://github.com/users/rojoherrero/projects/4)** (Slice Epics in `rivendell-forge-docs` + linked Sub-issues per target repo).
 
 > [!IMPORTANT]
 > **Active Slice:** [**Slice 11 — Polyglot Mutation Testing (`cargo-mutants`, `gremlins`, `StrykerJS`)**](#active-slice)
@@ -186,7 +187,7 @@ Completed across 4 execution waves (retrospective in [retrospectives.md](retrosp
 
 Optional future ideas kept here instead of spawning standalone proposal files (may be promoted to a slice later or never tackled). Ordered roughly by priority.
 
-### Automated Code Quality Gates (Zero-Cost Options — Logged 2026-12-15)
+### Automated Code Quality Gates (Zero-Cost Options — Logged 2026-12-15; [#13](https://github.com/rojoherrero/rivendell-forge-docs/issues/13))
 - **Constraint:** **$0 / free tooling only**, covering TypeScript/React, Go, Rust, and Swift 6.
 - **Existing coverage foundation:** Every repo exposes `make coverage` producing machine-readable profiles (`coverage/lcov.info` for `web`, `materials`, `smiths`; `coverage/coverage.out` for `identity`).
 - **Candidate options:**
@@ -195,18 +196,10 @@ Optional future ideas kept here instead of spawning standalone proposal files (m
   - **Option C — Self-Hosted SonarQube Community Build:** $0 local container (`sonarqube:community`), but **Swift is paid-only** and requires ~2–4 GB RAM (JVM + Elasticsearch + Postgres).
 - **Open questions if ever pursued:** Public GitHub repos (for free SonarCloud / Code Scanning) vs. strictly local; fast local `make check` vs. CI-only checks; when to turn informational coverage into hard fail thresholds.
 
-### Local Contract Mocking & Lightweight Dev Loops *(Logged 2026-12-19 — Future Work)*
+### Local Contract Mocking & Lightweight Dev Loops *(Logged 2026-12-19 — Future Work; [#14](https://github.com/rojoherrero/rivendell-forge-docs/issues/14))*
 - **Goal:** Avoid building and running all polyglot services during focused single-service or frontend development without introducing mock drift (detailed comparison in [notes/local-mocking-options.md](notes/local-mocking-options.md)).
 - **Candidate options:**
   - **Frontend-only dev (Slice 7 MFEs / Slice 15 `portal`):** Opt-in **MSW** (`VITE_MOCK_API=true`) typed with `openapi-typescript` for zero-container UI development.
   - **Single-service backend dev (starting Slice 8 `commissions` → `materials` gRPC `:9093`):** Opt-in `compose.yml` `--profile mock` using **GripMock** (Go, ~15–30 MB, `.proto` + YAML/JSON stubs) + **Prism** (OpenAPI REST mocks + validation proxy), keeping lightweight real `identity` (Go) for Ed25519 JWT/JWKS.
   - **All-in-one CNCF hub alternative:** **Microcks** (`quay.io/microcks/microcks-uber:latest-native`, ~100–200 MB vs ~400 MB–1 GB JVM) for unified OpenAPI + gRPC (+ optional AsyncAPI/NATS) mocking and contract conformance testing.
 - **Deferred trigger:** Revisit during heavy UI/MFE iteration in Slices 7/11 or when Slice 8 (`commissions`) introduces cross-service gRPC calls.
-
-### GitHub Projects Board & Issue-Driven Planning via `gh` CLI *(Logged 2026-12-20; Updated 2026-12-27 — Future Work)*
-- **Goal:** Complement or replace repo-local `plans/` & `plan/` tracking with a cross-repo **GitHub Projects v2** board (epics, sub-issues, status columns, and slice iterations across `rivendell-forge-*`).
-- **Tooling (`gh` CLI):** Replaced `github-mcp-server` with the native **`gh` CLI**, which supports both GitHub Issues (`gh issue`, plus `gh api` for sub-issues) and GitHub Projects v2 (`gh project create` / `item-add` / `item-edit` / `field-create`) without running a container or MCP server.
-- **Candidate approaches when pursued:**
-  - **Option A — Direct `gh project` + `gh issue` automation:** Ensure `gh` auth includes the `project` scope (`gh auth refresh -s project`) for full CLI-driven board, status column, and iteration field automation across `rivendell-forge-*`.
-  - **Option B — Issues via `gh issue` + Project Auto-Add:** Create a GitHub Project in the web UI with **Workflows → Auto-add to project** enabled for `rivendell-forge-*` repos, and drive parent Slice Epics + Sub-issues through `gh issue` / `gh api`.
-- **Hybrid convention to decide:** Keep architectural truth (`adr/`, `specs/`, `proto/`, `openapi/`) in Git, and use GitHub Projects / Issues for live task tracking, wave checklists, and cross-repo progress.
