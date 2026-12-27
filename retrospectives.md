@@ -272,3 +272,33 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 - **React 19 `startTransition` + `React.lazy()` inside `useMemo`:** React Router v7 wraps `<NavLink>` transitions in `startTransition`. Creating `React.lazy(load)` inside `useMemo` causes an infinite Suspense retry loop when navigating between federated routes (the uncommitted suspended render drops the memoized value and instantiates a fresh uninitialized `lazy()` on every retry). Caching `React.lazy` wrappers per `(load, attempt)` in a module-level `WeakMap` and keying each `<RemoteRoute>` per route fixes it permanently.
 - **Cross-MFE Tailwind CSS v4 cascade collisions:** Independently loaded MFE stylesheets emitting unlayered utilities (`@import "tailwindcss/utilities";`) or appending `@layer utilities` after the Host clobber earlier responsive `@media (min-width: ...)` rules with equal `(0,1,0)` specificity. Switching remote stylesheets to `@import "tailwindcss/utilities" layer(utilities);` and hoisting `@media` breakpoint/hover blocks into globally ordered cascade layers (`utilities < bp-sm .. bp-2xl < bp-hover`) via `contracts/mfe/mfe-css-layers.ts` eliminates load-order CSS regressions across all MFEs.
 - **Need for real headless browser E2E (Playwright):** Unit/jsdom tests did not catch either the React 19 `startTransition` + Module Federation loop or the live multi-stylesheet CSS cascade collision; real headless Chrome verification caught both immediately.
+
+
+---
+
+## Slice 11 — Polyglot Mutation Testing & GitHub Project / Worktree Workflow (2026-12-27)
+
+### Quantitative Outcomes Across All 6 Active Repositories
+
+| Repo | Stack | Tool | Mutation Score (Baseline → Final) | Coverage (Before → After) | Timeouts | Max Modified File |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `rivendell-forge-gateway` | Rust | `cargo-mutants` | `79.9%` → **95.9%** (`189/197`) | `87.7%` → **90.0%** | **0** | **286 LOC** |
+| `rivendell-forge-smiths` | Rust | `cargo-mutants` | `97.0%` → **100.0%** (`188/188`) | `87.1%` → **87.1%** | **0** | **306 LOC** |
+| `rivendell-forge-commissions` | Go | `gremlins v0.10.2` | `78.1%` → **97.7%** (`343/351`) | `87.0%` → **87.6%** | **0** | **274 LOC** |
+| `rivendell-forge-web` | React/TS | `StrykerJS 10.2.0` | `79.4%` → **93.2%** (`524/562`) | `98.3%` → **99.7%** | **0** | **265 LOC** |
+| `rivendell-forge-mf-inventory` | React/TS | `StrykerJS 10.2.0` | `51.8%` → **98.2%** (`269/274`) | `97.7%` → **100.0%** | **0** | **242 LOC** |
+| `rivendell-forge-mf-workforce` | React/TS | `StrykerJS 10.2.0` | `51.5%` → **95.5%** (`484/507`) | `97.5%` → **99.9%** | **0** | **343 LOC** |
+
+*(Deferred by policy: `materials` → Slice 12 Rust rewrite, `identity` → Slice 13 Rust rewrite, `mf-commerce` → Slice 15 React rewrite.)*
+
+### What Worked Really Well
+- **Mutation testing exposed real test blind spots despite ~97–98% coverage:** `mf-inventory` (`97.7%` line coverage) and `mf-workforce` (`97.5%` line coverage) both started at **~51.5% mutation score** because existing smoke tests executed lines without asserting boundary conditions, error/toast messages, RBAC disablement, or request payloads. Targeted behavioral assertions lifted all 6 repos to **93.2%–100.0%** with zero production-code hacks.
+- **Shared JSX attribute ignorer (`contracts/mfe/stryker-jsx-ignorer.mjs`):** Suppressing mutations exclusively on purely visual JSX attributes (`className`, `style`, SVG paths, `placeholder`) kept `StringLiteral` mutations fully active on RBAC roles, HTTP methods, CSRF headers, and API routes without noisy CSS-class false positives.
+- **Uniform `>= 85%` gate & shared badge script (`scripts/update-mutation-badge.sh`):** One script parsed `cargo-mutants` (`outcomes.json`), `gremlins` (`gremlins-report.json`), and `StrykerJS` (`mutation.json`), enforcing an identical `>= 85%` floor across all three toolchains and updating every `README.md` badge automatically.
+- **Centralized GitHub Project `#4` + isolated worktrees (`scripts/worktree.sh`) + Always PR:** Moving Waves 2–4 onto centralized monotonic `rivendell-forge-docs` tickets (`#1`–`#21`), `.worktrees/<short-repo>-<issue>` (with `.worktrees/rivendell-forge-docs` symlink preserving `../rivendell-forge-docs` Makefile paths), and cross-repo PR auto-closing (`Closes rojoherrero/rivendell-forge-docs#<N>`) enabled clean 3-way parallel Wave 3 execution while keeping every primary repo checkout spotless on `main`.
+
+### Pitfalls & Learnings
+- **Containerized StrykerJS worker contention creates false timeouts:** Default StrykerJS concurrency (`cores - 1` ≈ 19 workers inside `node:22-alpine`) starved Vitest workers, causing 21–99 false timeouts — and because StrykerJS counts `Timeout` as detected, those timeouts artificially inflated scores and hid real surviving mutants. Capping `concurrency: 4` (with `timeoutMS: 15000`, `timeoutFactor: 2`) dropped timeouts to **0** across all 3 frontend repos and produced honest, deterministic runs.
+- **Genuine infinite-loop mutants in custom parsers (`smiths`):** Mutating a loop step/boundary in `src/config/duration.rs` created real infinite-loop timeouts; refactoring loop termination bounds eliminated every timeout (`0` timeouts across all 6 repos).
+- **Tool exit-code nuances:** `cargo-mutants` exits `2` on *any* missed mutant (delegating the `>= 85%` threshold to `update-mutation-badge.sh --min-score 85` while failing immediately on build errors `exit != 0 && != 2`); `gremlins --diff` exits `20` when no scoped Go files changed and benefits from `--fail-on timed-out,errored,flaky`.
+- **Keep `roadmap.md` slim once tickets exist:** Maintaining detailed checklists in both Git (`roadmap.md`/`plans/`) and GitHub Project `#4` creates drift; slimming `roadmap.md` into a 61-line architecture summary + milestone index linking directly to GitHub Epics keeps Git as architectural truth and Project `#4` as the live execution board.
