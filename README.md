@@ -17,7 +17,7 @@ Central documentation, contracts, and local-infrastructure hub for **The Forge o
 .
 ├── AGENTS.md                  # Cross-repo AI engineering playbook & conventions
 ├── vision.md                  # Domain vision, roles & ubiquitous language
-├── roadmap.md                 # Single-source-of-truth slice schedule & icebox
+├── roadmap.md                 # Lightweight architecture decision summary & milestone index (live tasks on Project #4)
 ├── CHANGELOG.md               # Cross-repo changelog & milestone log
 ├── retrospectives.md          # Post-slice AI engineering lessons & pitfalls
 ├── adr/                       # Architecture Decision Records
