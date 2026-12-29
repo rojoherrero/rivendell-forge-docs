@@ -1,6 +1,6 @@
 # ADR 0011: Externalized YAML Configuration and OpenBao Secrets Vault
 
-- **Status:** Accepted
+- **Status:** Accepted *(Extended by [ADR 0017](0017-environment-scoped-boot-modes.md) — environment-scoped `local`/`prod` Compose boot modes)*
 - **Date:** 2026-12-18
 
 ## Context

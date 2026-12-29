@@ -1,0 +1,177 @@
+# Production-parity secrets overlay for The Forge of Rivendell (ADR 0011 & ADR 0017).
+# Activated via `infra/up.sh --prod` (alias: `--env prod`).
+#
+# - Boots OpenBao + one-shot `openbao-init` rendering per-service `/run/secrets`
+#   into isolated RAM-backed `tmpfs` volumes via AppRole `bao agent`.
+# - Uses isolated volumes (`openbao_data`, `postgres_data_prod`, `nats_data_prod`)
+#   so switching between `--env local` and `--env prod` never causes Postgres
+#   password drift.
+# - Keeps `http://localhost:8080` browser-testable (shares infra/config/*.yaml).
+
+services:
+  openbao:
+    image: quay.io/openbao/openbao:2
+    restart: unless-stopped
+    command: ["server"]
+    environment:
+      SKIP_CHOWN: "1"
+    ports:
+      - "127.0.0.1:8200:8200" # OpenBao API & Web UI (local loopback only)
+    volumes:
+      - openbao_data:/openbao/file
+      - ./openbao/config.hcl:/openbao/config/config.hcl:ro,z
+      # Hold read-only references to per-service RAM-backed tmpfs volumes so
+      # Podman never unmounts them when one-shot openbao-init exits or when an
+      # individual microservice restarts.
+      - secrets_postgres:/run/secrets-hold/postgres:ro
+      - secrets_identity:/run/secrets-hold/identity:ro
+      - secrets_smiths:/run/secrets-hold/smiths:ro
+      - secrets_materials:/run/secrets-hold/materials:ro
+      - secrets_commissions:/run/secrets-hold/commissions:ro
+      - secrets_gateway:/run/secrets-hold/gateway:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:8200/v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200'"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    networks:
+      - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/openbao.log
+        max-size: 10mb
+
+  openbao-init:
+    image: quay.io/openbao/openbao:2
+    restart: "no"
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/openbao-init/init.sh"]
+    environment:
+      BAO_ADDR: http://openbao:8200
+      BOOTSTRAP_STEWARD_PASSWORD: ${BOOTSTRAP_STEWARD_PASSWORD:-mithril-steward-secret}
+    volumes:
+      - openbao_data:/openbao/file
+      - ./openbao:/openbao-init:ro,z
+      - secrets_postgres:/secrets/postgres
+      - secrets_identity:/secrets/identity
+      - secrets_smiths:/secrets/smiths
+      - secrets_materials:/secrets/materials
+      - secrets_commissions:/secrets/commissions
+      - secrets_gateway:/secrets/gateway
+    depends_on:
+      openbao:
+        condition: service_healthy
+    networks:
+      - rivendell_forge
+    logging:
+      driver: k8s-file
+      options:
+        path: ${COMPOSE_PROJECT_DIR}/logs/openbao-init.log
+        max-size: 10mb
+
+  postgres:
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      IDENTITY_DB_PASSWORD_FILE: /run/secrets/identity_db_password
+      SMITHS_DB_PASSWORD_FILE: /run/secrets/smiths_db_password
+      MATERIALS_DB_PASSWORD_FILE: /run/secrets/materials_db_password
+      COMMISSIONS_DB_PASSWORD_FILE: /run/secrets/commissions_db_password
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+      - secrets_postgres:/run/secrets:ro
+    depends_on:
+      openbao-init:
+        condition: service_completed_successfully
+
+  nats:
+    volumes:
+      - nats_data_prod:/data
+
+  identity:
+    environment:
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      JWT_SIGNING_PRIVATE_KEY_FILE: /run/secrets/jwt_signing_private_key
+      BOOTSTRAP_STEWARD_PASSWORD_FILE: /run/secrets/bootstrap_steward_password
+    volumes:
+      - secrets_identity:/run/secrets:ro
+    depends_on:
+      openbao-init:
+        condition: service_completed_successfully
+
+  smiths:
+    environment:
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - secrets_smiths:/run/secrets:ro
+    depends_on:
+      openbao-init:
+        condition: service_completed_successfully
+
+  materials:
+    environment:
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - secrets_materials:/run/secrets:ro
+    depends_on:
+      openbao-init:
+        condition: service_completed_successfully
+
+  commissions:
+    environment:
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - secrets_commissions:/run/secrets:ro
+    depends_on:
+      openbao-init:
+        condition: service_completed_successfully
+
+  gateway:
+    environment:
+      SESSION_KEY_FILE: /run/secrets/session_key
+    volumes:
+      - secrets_gateway:/run/secrets:ro
+    depends_on:
+      openbao-init:
+        condition: service_completed_successfully
+
+volumes:
+  openbao_data:
+  postgres_data_prod:
+  nats_data_prod:
+  secrets_postgres:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_identity:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_smiths:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_materials:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_commissions:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev
+  secrets_gateway:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,noexec,nosuid,nodev

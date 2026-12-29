@@ -1,6 +1,7 @@
-# Local environment overrides
+# Local environment overrides & auto-generated local dev keys (ADR 0017)
 infra/.env
 .env
+infra/.local-secrets/
 
 # Local container logs (directory kept via .gitkeep)
 infra/logs/*.log

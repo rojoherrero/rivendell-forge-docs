@@ -1,70 +1,11 @@
 name: rivendell-forge
 
+# Secrets-agnostic base Compose stack for The Forge of Rivendell (ADR 0017).
+# Always combine with an environment overlay via infra/up.sh:
+#   - compose.local.yml (default, ./up.sh):       deterministic local dev secrets, no OpenBao
+#   - compose.prod.yml  (./up.sh --prod):         OpenBao vault + isolated tmpfs /run/secrets
+
 services:
-  # ---------------------------------------------------------------------------
-  # Secrets Vault — OpenBao server + one-shot init/agent renderer (ADR 0011)
-  # ---------------------------------------------------------------------------
-  openbao:
-    image: quay.io/openbao/openbao:2
-    restart: unless-stopped
-    command: ["server"]
-    environment:
-      SKIP_CHOWN: "1"
-    ports:
-      - "127.0.0.1:8200:8200" # OpenBao API & Web UI (local loopback only)
-    volumes:
-      - openbao_data:/openbao/file
-      - ./openbao/config.hcl:/openbao/config/config.hcl:ro,z
-      # Hold read-only references to per-service RAM-backed tmpfs volumes so
-      # Podman never unmounts them when one-shot openbao-init exits or when an
-      # individual microservice restarts.
-      - secrets_postgres:/run/secrets-hold/postgres:ro
-      - secrets_identity:/run/secrets-hold/identity:ro
-      - secrets_smiths:/run/secrets-hold/smiths:ro
-      - secrets_materials:/run/secrets-hold/materials:ro
-      - secrets_commissions:/run/secrets-hold/commissions:ro
-      - secrets_gateway:/run/secrets-hold/gateway:ro
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:8200/v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200'"]
-      interval: 2s
-      timeout: 3s
-      retries: 15
-    networks:
-      - rivendell_forge
-    logging:
-      driver: k8s-file
-      options:
-        path: ${COMPOSE_PROJECT_DIR}/logs/openbao.log
-        max-size: 10mb
-
-  openbao-init:
-    image: quay.io/openbao/openbao:2
-    restart: "no"
-    user: "0:0"
-    entrypoint: ["/bin/sh", "/openbao-init/init.sh"]
-    environment:
-      BAO_ADDR: http://openbao:8200
-      BOOTSTRAP_STEWARD_PASSWORD: ${BOOTSTRAP_STEWARD_PASSWORD:-mithril-steward-secret}
-    volumes:
-      - openbao_data:/openbao/file
-      - ./openbao:/openbao-init:ro,z
-      - secrets_postgres:/secrets/postgres
-      - secrets_identity:/secrets/identity
-      - secrets_smiths:/secrets/smiths
-      - secrets_materials:/secrets/materials
-      - secrets_commissions:/secrets/commissions
-      - secrets_gateway:/secrets/gateway
-    depends_on:
-      openbao:
-        condition: service_healthy
-    networks:
-      - rivendell_forge
-    logging:
-      driver: k8s-file
-      options:
-        path: ${COMPOSE_PROJECT_DIR}/logs/openbao-init.log
-        max-size: 10mb
-
   # ---------------------------------------------------------------------------
   # Core Data & Messaging Infrastructure
   # ---------------------------------------------------------------------------
@@ -74,24 +15,14 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-rivendell_forge}
       POSTGRES_USER: ${POSTGRES_USER:-forge_admin}
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       IDENTITY_DB_USER: ${IDENTITY_DB_USER:-identity_user}
-      IDENTITY_DB_PASSWORD_FILE: /run/secrets/identity_db_password
       SMITHS_DB_USER: ${SMITHS_DB_USER:-smiths_user}
-      SMITHS_DB_PASSWORD_FILE: /run/secrets/smiths_db_password
       MATERIALS_DB_USER: ${MATERIALS_DB_USER:-materials_user}
-      MATERIALS_DB_PASSWORD_FILE: /run/secrets/materials_db_password
       COMMISSIONS_DB_USER: ${COMMISSIONS_DB_USER:-commissions_user}
-      COMMISSIONS_DB_PASSWORD_FILE: /run/secrets/commissions_db_password
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro,z
-      - secrets_postgres:/run/secrets:ro
-    depends_on:
-      openbao-init:
-        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-forge_admin} -d ${POSTGRES_DB:-rivendell_forge}"]
       interval: 5s
@@ -112,8 +43,6 @@ services:
     ports:
       - "4222:4222"   # NATS client protocol
       - "8222:8222"   # HTTP monitoring (/healthz, /jsz, /varz)
-    volumes:
-      - nats_data:/data
     networks:
       - rivendell_forge
     logging:
@@ -125,8 +54,7 @@ services:
   # ---------------------------------------------------------------------------
   # Opt-In Observability Stack — Grafana LGTM All-in-One (ADR 0012)
   # Activated only with `--profile observability` (or `./up.sh --observability`).
-  # Bundles Grafana UI (:3000) + OTel Collector (:4317/:4318) + Tempo (Traces)
-  # + Loki (Logs) + Prometheus (Metrics) with persistent /data volume.
+  # Orthogonal to both `--env local` and `--env prod`.
   # ---------------------------------------------------------------------------
   otel-lgtm:
     image: docker.io/grafana/otel-lgtm:latest
@@ -154,16 +82,13 @@ services:
   # ---------------------------------------------------------------------------
   identity:
     build:
-      context: ../../rivendell-forge-identity
+      context: ${FORGE_WORKSPACE_DIR:-../..}/rivendell-forge-identity
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
     userns_mode: keep-id:uid=65532,gid=65532
     environment:
       CONFIG_FILE: /etc/forge/config.yaml
-      DATABASE_PASSWORD_FILE: /run/secrets/db_password
-      JWT_SIGNING_PRIVATE_KEY_FILE: /run/secrets/jwt_signing_private_key
-      BOOTSTRAP_STEWARD_PASSWORD_FILE: /run/secrets/bootstrap_steward_password
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
       OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
@@ -171,11 +96,8 @@ services:
       - "8081:8081"
     volumes:
       - ./config/identity.yaml:/etc/forge/config.yaml:ro,z
-      - secrets_identity:/run/secrets:ro
       - ./logs:/var/log/forge:z
     depends_on:
-      openbao-init:
-        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       nats:
@@ -190,14 +112,13 @@ services:
 
   smiths:
     build:
-      context: ../../rivendell-forge-smiths
+      context: ${FORGE_WORKSPACE_DIR:-../..}/rivendell-forge-smiths
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
     userns_mode: keep-id:uid=65532,gid=65532
     environment:
       CONFIG_FILE: /etc/forge/config.yaml
-      DATABASE_PASSWORD_FILE: /run/secrets/db_password
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
       OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
@@ -205,11 +126,8 @@ services:
       - "8082:8082"
     volumes:
       - ./config/smiths.yaml:/etc/forge/config.yaml:ro,z
-      - secrets_smiths:/run/secrets:ro
       - ./logs:/var/log/forge:z
     depends_on:
-      openbao-init:
-        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       nats:
@@ -226,14 +144,13 @@ services:
 
   materials:
     build:
-      context: ../../rivendell-forge-materials
+      context: ${FORGE_WORKSPACE_DIR:-../..}/rivendell-forge-materials
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
     userns_mode: keep-id:uid=65532,gid=65532
     environment:
       CONFIG_FILE: /etc/forge/config.yaml
-      DATABASE_PASSWORD_FILE: /run/secrets/db_password
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
       OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
@@ -242,11 +159,8 @@ services:
       - "9093:9093"
     volumes:
       - ./config/materials.yaml:/etc/forge/config.yaml:ro,z
-      - secrets_materials:/run/secrets:ro
       - ./logs:/var/log/forge:z
     depends_on:
-      openbao-init:
-        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       nats:
@@ -263,14 +177,13 @@ services:
 
   commissions:
     build:
-      context: ../../rivendell-forge-commissions
+      context: ${FORGE_WORKSPACE_DIR:-../..}/rivendell-forge-commissions
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
     userns_mode: keep-id:uid=65532,gid=65532
     environment:
       CONFIG_FILE: /etc/forge/config.yaml
-      DATABASE_PASSWORD_FILE: /run/secrets/db_password
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
       OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
@@ -278,11 +191,8 @@ services:
       - "8084:8084"
     volumes:
       - ./config/commissions.yaml:/etc/forge/config.yaml:ro,z
-      - secrets_commissions:/run/secrets:ro
       - ./logs:/var/log/forge:z
     depends_on:
-      openbao-init:
-        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       nats:
@@ -303,7 +213,7 @@ services:
 
   web:
     build:
-      context: ../../rivendell-forge-web
+      context: ${FORGE_WORKSPACE_DIR:-../..}/rivendell-forge-web
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
@@ -317,7 +227,7 @@ services:
 
   mf-inventory:
     build:
-      context: ../../rivendell-forge-mf-inventory
+      context: ${FORGE_WORKSPACE_DIR:-../..}/rivendell-forge-mf-inventory
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
@@ -331,7 +241,7 @@ services:
 
   mf-workforce:
     build:
-      context: ../../rivendell-forge-mf-workforce
+      context: ${FORGE_WORKSPACE_DIR:-../..}/rivendell-forge-mf-workforce
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
@@ -345,7 +255,7 @@ services:
 
   mf-commerce:
     build:
-      context: ../../rivendell-forge-mf-commerce
+      context: ${FORGE_WORKSPACE_DIR:-../..}/rivendell-forge-mf-commerce
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
@@ -359,14 +269,13 @@ services:
 
   gateway:
     build:
-      context: ../../rivendell-forge-gateway
+      context: ${FORGE_WORKSPACE_DIR:-../..}/rivendell-forge-gateway
       dockerfile: Containerfile
       network: host
     restart: unless-stopped
     userns_mode: keep-id:uid=65532,gid=65532
     environment:
       CONFIG_FILE: /etc/forge/config.yaml
-      SESSION_KEY_FILE: /run/secrets/session_key
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
       OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
@@ -374,11 +283,8 @@ services:
       - "8080:8080"
     volumes:
       - ./config/gateway.yaml:/etc/forge/config.yaml:ro,z
-      - secrets_gateway:/run/secrets:ro
       - ./logs:/var/log/forge:z
     depends_on:
-      openbao-init:
-        condition: service_completed_successfully
       identity:
         condition: service_healthy
       smiths:
@@ -404,46 +310,7 @@ services:
       - rivendell_forge
 
 volumes:
-  openbao_data:
-  postgres_data:
-  nats_data:
   lgtm_data:
-  secrets_postgres:
-    driver: local
-    driver_opts:
-      type: tmpfs
-      device: tmpfs
-      o: size=1m,noexec,nosuid,nodev
-  secrets_identity:
-    driver: local
-    driver_opts:
-      type: tmpfs
-      device: tmpfs
-      o: size=1m,noexec,nosuid,nodev
-  secrets_smiths:
-    driver: local
-    driver_opts:
-      type: tmpfs
-      device: tmpfs
-      o: size=1m,noexec,nosuid,nodev
-  secrets_materials:
-    driver: local
-    driver_opts:
-      type: tmpfs
-      device: tmpfs
-      o: size=1m,noexec,nosuid,nodev
-  secrets_commissions:
-    driver: local
-    driver_opts:
-      type: tmpfs
-      device: tmpfs
-      o: size=1m,noexec,nosuid,nodev
-  secrets_gateway:
-    driver: local
-    driver_opts:
-      type: tmpfs
-      device: tmpfs
-      o: size=1m,noexec,nosuid,nodev
 
 networks:
   rivendell_forge:
