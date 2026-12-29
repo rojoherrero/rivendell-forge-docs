@@ -1,5 +1,26 @@
 # Changelog — `rivendell-forge-docs`
 
+## 2026-12-29 — Slice 21 Complete: Environment-Scoped Boot Modes (`--local` / `--prod`) & Selective Local Dev
+
+### Summary of Changes
+- **Waves 1–2 — Architecture, Spec, Overlays & Scripts (`rivendell-forge-docs`, `#31`, `#32`, PR `#38`):**
+  - Added **ADR 0017** (`adr/0017-environment-scoped-boot-modes.md`, extending ADR 0011) and **Spec 010** (`specs/010-environment-boot-modes.md`).
+  - Split `infra/compose.yml` into a secrets-agnostic base with auto-detected `${FORGE_WORKSPACE_DIR:-../..}` build contexts plus `infra/compose.local.yml` *(default, zero OpenBao, deterministic dev DB passwords, bind-mounted gitignored `infra/.local-secrets/`, isolated `*_local` volumes)* and `infra/compose.prod.yml` *(OpenBao + `openbao-init` + 6 `tmpfs` `/run/secrets` volumes + isolated `*_prod` volumes)*.
+  - Upgraded `infra/up.sh` with `--local` *(default)* / `--prod` (aliases `--env local|prod`), orthogonal `--observability`, `--deps-only`, `--service <name>` / positional selective boot, idempotent `0600` `.local-secrets/` key generation (Ed25519 PKCS#8 PEM + 32-byte AES-256-GCM session key), and mode-scoped `--reset`.
+  - Upgraded `infra/down.sh` to detect active overlays/profiles cleanly with zero benign `no such container` stderr noise and `--reset --local|--prod|--all`.
+  - Updated `infra/bao-token.sh`, `infra/.env.example`, `.gitignore`, `infra/README.md`, and `infra/postgres/README.md`.
+- **Waves 3–6 — Per-Repo `make run-local` Targets (`#33`–`#36`):**
+  - Added `make run-local`, README docs, and CHANGELOG entries in parallel across `rivendell-forge-identity` (PR `#1`), `rivendell-forge-smiths` (PR `#2`), `rivendell-forge-commissions` (PR `#3`, also fixed hardcoded `2026-12-27` clock in `jwks_bounds_test.go`), and `rivendell-forge-gateway` (PR `#2`). Frozen Swift `rivendell-forge-materials` intentionally left untouched ahead of Slice 12's Rust rewrite.
+- **Wave 7 — E2E Verification & Closeout (`#37`):**
+  - Finalized `specs/010-environment-boot-modes.md`, marked Slice 21 Complete and restored **Slice 12 (`rivendell-forge-materials` in Rust, `#4`)** as Up Next in `roadmap.md`, and appended Slice 21 learnings to `retrospectives.md`.
+
+### Verification
+- **Local mode (`./up.sh --no-build`):** All 11 containers healthy with zero OpenBao; `GET /bff/health` 4/4 healthy; steward login (`POST /bff/auth/login`) succeeded and persisted across `podman restart rivendell-forge_identity_1 rivendell-forge_gateway_1` (`GET /bff/auth/session` returned `200`).
+- **Seamless mode switching without `--reset`:** Switched `local` → `./up.sh --prod --observability --no-build` (OpenBao initialized/unsealed, Grafana `13.4.0` ok, `/bff/health` 4/4, steward login succeeded on isolated `postgres_data_prod`) → `./up.sh --no-build --service smiths` (only `postgres`, `nats`, `identity`, `smiths` booted; `identity` & `smiths` `/readyz` ok on isolated `postgres_data_local`) → `./down.sh` (exit `0`, spotless output).
+- **Host-native `make run-local` (`./up.sh --deps-only`):** Live-verified all 4 active backend services (`identity` `:8081/readyz` + `/.well-known/jwks.json`, `smiths` `:8082/readyz`, `commissions` `:8084/readyz`, `gateway` `:8080/healthz`).
+
+---
+
 ## 2026-12-27 — Slice 11 Complete: Polyglot Mutation Testing (`cargo-mutants`, `gremlins`, `StrykerJS`) & GitHub Project Workflow
 
 ### Summary of Changes
