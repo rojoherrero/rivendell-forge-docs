@@ -1,0 +1,54 @@
+# Local development overlay for The Forge of Rivendell (ADR 0017).
+# Activated by default via `infra/up.sh` (or `--local` / `--env local`).
+#
+# - Zero OpenBao containers or tmpfs secret volumes.
+# - Deterministic local DB & steward passwords (overridable via infra/.env).
+# - Persistent auto-generated cryptographic keys in gitignored infra/.local-secrets/
+#   bind-mounted read-only into identity & gateway (created by infra/up.sh).
+# - Isolated local data volumes (`postgres_data_local`, `nats_data_local`) so
+#   switching to `--env prod` never triggers Postgres password drift.
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forge_admin_dev}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity_dev_pass}
+      SMITHS_DB_PASSWORD: ${SMITHS_DB_PASSWORD:-smiths_dev_pass}
+      MATERIALS_DB_PASSWORD: ${MATERIALS_DB_PASSWORD:-materials_dev_pass}
+      COMMISSIONS_DB_PASSWORD: ${COMMISSIONS_DB_PASSWORD:-commissions_dev_pass}
+    volumes:
+      - postgres_data_local:/var/lib/postgresql/data
+
+  nats:
+    volumes:
+      - nats_data_local:/data
+
+  identity:
+    environment:
+      DATABASE_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity_dev_pass}
+      BOOTSTRAP_STEWARD_PASSWORD: ${BOOTSTRAP_STEWARD_PASSWORD:-mithril-steward-secret}
+      JWT_SIGNING_PRIVATE_KEY_FILE: /run/secrets/jwt_signing_private_key
+    volumes:
+      - ./.local-secrets/jwt_signing_private_key:/run/secrets/jwt_signing_private_key:ro,z
+
+  smiths:
+    environment:
+      DATABASE_PASSWORD: ${SMITHS_DB_PASSWORD:-smiths_dev_pass}
+
+  materials:
+    environment:
+      DATABASE_PASSWORD: ${MATERIALS_DB_PASSWORD:-materials_dev_pass}
+
+  commissions:
+    environment:
+      DATABASE_PASSWORD: ${COMMISSIONS_DB_PASSWORD:-commissions_dev_pass}
+
+  gateway:
+    environment:
+      SESSION_KEY_FILE: /run/secrets/session_key
+    volumes:
+      - ./.local-secrets/session_key:/run/secrets/session_key:ro,z
+
+volumes:
+  postgres_data_local:
+  nats_data_local:

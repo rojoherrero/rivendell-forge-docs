@@ -10,7 +10,7 @@ set -euo pipefail
 VOLUME_NAME="rivendell-forge_openbao_data"
 
 if ! podman volume exists "${VOLUME_NAME}" 2>/dev/null; then
-  echo "[forge] OpenBao volume '${VOLUME_NAME}' does not exist yet. Start the stack with ./up.sh first." >&2
+  echo "[forge] OpenBao volume '${VOLUME_NAME}' does not exist yet. Start the stack with ./up.sh --prod first." >&2
   exit 1
 fi
 
