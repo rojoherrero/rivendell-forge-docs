@@ -1,6 +1,6 @@
 # Slice 21 Spec — Environment-Scoped Boot Modes & Selective Local Dev
 
-> **Status:** In Progress (2026-12-29) *(Decisions locked in [ADR 0017](../adr/0017-environment-scoped-boot-modes.md), extending [ADR 0011](../adr/0011-config-and-secrets-vault.md))*  
+> **Status:** Implemented (2026-12-29) *(Decisions locked in [ADR 0017](../adr/0017-environment-scoped-boot-modes.md), extending [ADR 0011](../adr/0011-config-and-secrets-vault.md))*  
 > **Depends on:** [ADR 0004](../adr/0004-local-infra-and-messaging-reliability.md), [ADR 0011](../adr/0011-config-and-secrets-vault.md), [ADR 0012](../adr/0012-opentelemetry-and-distributed-observability.md), [ADR 0014](../adr/0014-edge-gateway-and-lean-bff.md), [ADR 0017](../adr/0017-environment-scoped-boot-modes.md).
 
 ---
@@ -76,7 +76,7 @@
 
 | Repo | Required Local Env / Secret Wiring |
 | --- | --- |
-| `rivendell-forge-identity` | `DATABASE_PASSWORD=identity_dev_pass`, `BOOTSTRAP_STEWARD_PASSWORD=mithril-steward-secret`, `JWT_SIGNING_PRIVATE_KEY_FILE=../rivendell-forge-docs/infra/.local-secrets/jwt_signing_private_key` |
+| `rivendell-forge-identity` | `DATABASE_PASSWORD=identity_dev_pass`, `BOOTSTRAP_STEWARD_EMAIL=elrond@rivendell.elf`, `BOOTSTRAP_STEWARD_PASSWORD=mithril-steward-secret`, `JWT_SIGNING_PRIVATE_KEY_FILE=../rivendell-forge-docs/infra/.local-secrets/jwt_signing_private_key` |
 | `rivendell-forge-smiths` | `DATABASE_PASSWORD=smiths_dev_pass` |
 | `rivendell-forge-commissions` | `DATABASE_PASSWORD=commissions_dev_pass` |
 | `rivendell-forge-gateway` | `SESSION_KEY_FILE=../rivendell-forge-docs/infra/.local-secrets/session_key` |
@@ -96,9 +96,9 @@ All variables remain overridable on the command line (`DATABASE_PASSWORD=... mak
 
 ## 8. Acceptance Criteria
 
-- [ ] `podman-compose -f compose.yml -f compose.local.yml config` and `podman-compose -f compose.yml -f compose.prod.yml config` succeed cleanly with no orphaned OpenBao refs in `local` mode and full OpenBao/`tmpfs` isolation in `prod` mode.
-- [ ] `./up.sh` (`local` default) boots without `openbao`/`openbao-init`, passes `GET http://localhost:8080/bff/health`, succeeds on steward login (`POST /bff/auth/login`), and preserves session validity across `gateway`/`identity` restart.
-- [ ] `./up.sh --env prod` boots with OpenBao + `tmpfs` `/run/secrets`, passes `GET /bff/health` and steward login, and works with `--observability`.
-- [ ] Switching `local` → `prod` → `local` without `--reset` succeeds with zero DB auth errors.
-- [ ] `./up.sh --deps-only` + `make run-local` verified on active backend repos (`identity`, `smiths`, `commissions`, `gateway`).
-- [ ] Zero modifications to Go/Rust/Swift source code; existing unit/integration/coverage/mutation gates untouched.
+- [x] `podman-compose -f compose.yml -f compose.local.yml config` and `podman-compose -f compose.yml -f compose.prod.yml config` succeed cleanly with no orphaned OpenBao refs in `local` mode and full OpenBao/`tmpfs` isolation in `prod` mode.
+- [x] `./up.sh` (`local` default) boots without `openbao`/`openbao-init`, passes `GET http://localhost:8080/bff/health`, succeeds on steward login (`POST /bff/auth/login`), and preserves session validity across `gateway`/`identity` restart.
+- [x] `./up.sh --prod` boots with OpenBao + `tmpfs` `/run/secrets`, passes `GET /bff/health` and steward login, and works with `--observability`.
+- [x] Switching `local` → `prod` → `local` without `--reset` succeeds with zero DB auth errors.
+- [x] `./up.sh --deps-only` + `make run-local` verified on active backend repos (`identity`, `smiths`, `commissions`, `gateway`).
+- [x] Zero modifications to Go/Rust/Swift application source code; existing unit/integration/coverage/mutation gates untouched.

@@ -4,7 +4,7 @@
 > Live task checklists, wave progress, and icebox details live on **[GitHub Project — The Forge of Rivendell (#4)](https://github.com/users/rojoherrero/projects/4)** (all tickets centralized in `rivendell-forge-docs`).
 
 > [!IMPORTANT]
-> **Up Next:** [Slice 21 — Environment-Scoped Boot Modes & Selective Local Dev (#30)](https://github.com/rojoherrero/rivendell-forge-docs/issues/30) · **Completed:** Slices 0–11 · **Following:** [Slice 12 (`materials` in Rust, #4)](https://github.com/rojoherrero/rivendell-forge-docs/issues/4) · [Slice 13 (`identity` in Rust, #5)](https://github.com/rojoherrero/rivendell-forge-docs/issues/5) · [Slice 14 (Playwright Browser E2E, #6)](https://github.com/rojoherrero/rivendell-forge-docs/issues/6)
+> **Up Next:** [Slice 12 — Rewrite `rivendell-forge-materials` in Rust (#4)](https://github.com/rojoherrero/rivendell-forge-docs/issues/4) · **Completed:** Slices 0–11, 21 · **Following:** [Slice 13 (`identity` in Rust, #5)](https://github.com/rojoherrero/rivendell-forge-docs/issues/5) · [Slice 14 (Playwright Browser E2E, #6)](https://github.com/rojoherrero/rivendell-forge-docs/issues/6)
 
 ## 1. Summary of Locked Architecture Decisions
 
@@ -43,8 +43,8 @@
 | **9** | Unified Rust Edge Gateway & Lean BFF (`rivendell-forge-gateway`) | Complete | [ADR 0014](adr/0014-edge-gateway-and-lean-bff.md), [Spec 009](specs/009-edge-gateway-bff.md) |
 | **10** | General Review, Hardening, Readable Go Coverage & UI/UX Consistency | Complete | [ADR 0015](adr/0015-consolidate-backend-to-go-and-rust.md), [ADR 0016](adr/0016-standardize-mfes-on-react-retire-wasm-crud.md), [CHANGELOG.md](CHANGELOG.md) |
 | **11** | Polyglot Mutation Testing (`cargo-mutants`, `gremlins`, `StrykerJS`) | Complete | [Epic #1](https://github.com/rojoherrero/rivendell-forge-docs/issues/1), [CHANGELOG.md](CHANGELOG.md), [retrospectives.md](retrospectives.md) |
-| **21** | Environment-Scoped Boot Modes (`--local` / `--prod`) & Selective Local Dev | **In Progress** | [Epic #30](https://github.com/rojoherrero/rivendell-forge-docs/issues/30), [ADR 0017](adr/0017-environment-scoped-boot-modes.md), [Spec 010](specs/010-environment-boot-modes.md) |
-| **12** | Rewrite `rivendell-forge-materials` in Rust (Retire Swift) | Planned | [Epic #4](https://github.com/rojoherrero/rivendell-forge-docs/issues/4) |
+| **21** | Environment-Scoped Boot Modes (`--local` / `--prod`) & Selective Local Dev | Complete | [Epic #30](https://github.com/rojoherrero/rivendell-forge-docs/issues/30), [ADR 0017](adr/0017-environment-scoped-boot-modes.md), [Spec 010](specs/010-environment-boot-modes.md) |
+| **12** | Rewrite `rivendell-forge-materials` in Rust (Retire Swift) | **Up Next** | [Epic #4](https://github.com/rojoherrero/rivendell-forge-docs/issues/4) |
 | **13** | Rewrite `rivendell-forge-identity` in Rust (Rust Platform/Infra Plane) | Planned | [Epic #5](https://github.com/rojoherrero/rivendell-forge-docs/issues/5) |
 | **14** | Playwright Browser E2E Suite & Full Frontend Audit / Refactor | Planned | [Epic #6](https://github.com/rojoherrero/rivendell-forge-docs/issues/6) |
 | **15** | Rewrite `rivendell-forge-mf-commerce` in React 19 / TS (Retire Go + WASM CRUD) | Planned | [Epic #7](https://github.com/rojoherrero/rivendell-forge-docs/issues/7) |
