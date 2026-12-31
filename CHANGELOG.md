@@ -1,5 +1,25 @@
 # Changelog — `rivendell-forge-docs`
 
+## 2026-12-31 — Slice 12 Complete: Rewrite `rivendell-forge-materials` in Rust & Retire Swift (`#4`, `#24`–`#29`)
+
+### Summary of Changes
+- **Waves 1–5 — Rust Rewrite & Swift Retirement (`rivendell-forge-materials`, `#24`–`#28`, PRs `#1`–`#5`):**
+  - Rewrote `rivendell-forge-materials` in-place from Swift 6 (`Hummingbird 2` / `grpc-swift-2` / `postgres-nio`) to **Rust** (`tokio` + `axum` `:8083` + `tonic` `:9093` + `sqlx` runtime Postgres + embedded migrations + `async-nats` + `prost` + pure-Rust OTel `0.33` OTLP/HTTP, per ADR 0007 & ADR 0015), keeping 100% REST, gRPC, Postgres, NATS JetStream (`FORGE_MATERIALS`), ADR 0011 layered config, and OTel parity with **zero changes** to `commissions`, `gateway`, `mf-inventory`, or `web`.
+  - Retired all legacy Swift files (`Package.swift`, `Package.resolved`, `Sources/`, `Tests/`), replaced `Containerfile` with static `musl` → `gcr.io/distroless/static-debian12:nonroot` (**10.8 MB**), wired `make run-local` (Slice 21 / ADR 0017), added `#[ignore]` live Postgres + NATS integration suite (`tests/integration.rs`), and passed all Rust QA gates (**87** unit tests, **92.2%** coverage, **91.7%** mutation score via `cargo-mutants` with **0** timeouts, `clippy --all-targets -- -D warnings` clean).
+- **Wave 6 — Full-Stack E2E Verification, Swift Doc Retirement & Closeout (`rivendell-forge-docs`, `#29`):**
+  - Retired Swift badge/stack references in `README.md` (synced `rivendell-forge-materials` badges: `92.2%` coverage, `91.7%` mutation), updated `AGENTS.md`, `specs/004-materials-service.md` (Rust implementation), `specs/006-opentelemetry-observability.md`, `infra/postgres/init/01-init-schemas.sh`, and `roadmap.md` (marked Slice 12 Complete, promoted **Slice 13 — Rewrite `rivendell-forge-identity` in Rust (`#5`)** to Up Next), and appended Slice 12 learnings to `retrospectives.md`.
+
+### Verification
+- **Prod + Observability Full-Stack E2E (`infra/up.sh --prod --observability --reset`):**
+  - All 13 containers healthy; `localhost/rivendell-forge_materials:latest` built at **10.8 MB**; verified OpenBao `secrets_materials` read-only mount (`0400` `db_password` only); `/bff/health` `4/4` ok; BFF cookie login + CSRF `403` guard; 6 seeded starter materials (including low-stock `noldorin_moonstone` `6/8`); REST CRUD (`POST`/`GET`/`PATCH`), restock/adjustments, `409 Conflict` negative-stock guard, and 3 append-only audit movements through `gateway :8080`.
+  - **Go `commissions` → Rust `materials` gRPC `:9093` full lifecycle:** Verified `FORGE_SMITHS` projection, Flow A (`check-materials` → `approve` → `start` → `complete`), Flow B (`approve` → `cancel` releasing stock), and Flow C (`approve` with 3s TTL → Rust `ReservationSweeper` expiry → `FORGE_MATERIALS` outbox → `commissions` `materials_expired` → re-approve `:v2`).
+  - **Grafana Tempo & Loki:** Verified unified 8-span `approve` and `cancel` traces (`gateway → commissions → materials gRPC :9093 → outbox PRODUCER → NATS → commissions CONSUMER`), 3-span TTL expiry → `materials_expired` trace, 17 low-cardinality `materials` span names with **0** `/healthz`/`/readyz` spans, correlated Loki OTLP logs (`opentelemetry 0.33.1`, `trace_id`/`span_id`), and matching local JSONL logs (`infra/logs/materials-2026-12-31.log`, `0` ERROR lines, `url=[REDACTED]`).
+- **Default Local No-Op Mode & Host `make run-local` (`infra/up.sh --no-build` & `--deps-only`):**
+  - Switched seamlessly to `--local` no-op mode: Rust `sqlx::migrate!` idempotently overlaid existing Swift-created `postgres_data_local` schema with zero errors; `/bff/health` `4/4`, 6 seeded materials, Grafana `:3000` unreachable, `otel={endpoint=disabled}`, zero OTLP errors.
+  - Verified native `rivendell-forge-materials` `make run-local` against `infra/up.sh --deps-only` (`http://127.0.0.1:8083/readyz` → `{"status":"ok"}`) followed by clean `infra/down.sh`.
+
+---
+
 ## 2026-12-29 — Slice 21 Complete: Environment-Scoped Boot Modes (`--local` / `--prod`) & Selective Local Dev
 
 ### Summary of Changes

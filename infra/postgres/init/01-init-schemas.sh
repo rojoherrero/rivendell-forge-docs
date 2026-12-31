@@ -62,7 +62,7 @@ psql -v ON_ERROR_STOP=1 \
   GRANT USAGE, CREATE ON SCHEMA smiths TO :"smiths_user";
   ALTER ROLE :"smiths_user" SET search_path = smiths;
 
-  -- Materials service (Swift — Slice 3 Part 2)
+  -- Materials service (Rust — Slice 3 Part 2 / Slice 12)
   CREATE ROLE :"materials_user" LOGIN PASSWORD :'materials_pw';
   CREATE SCHEMA materials AUTHORIZATION :"materials_user";
   REVOKE ALL ON SCHEMA materials FROM PUBLIC;
