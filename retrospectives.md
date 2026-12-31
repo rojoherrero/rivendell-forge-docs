@@ -318,3 +318,28 @@ Short post-slice reflections on what worked well when building **The Forge of Ri
 - **`podman-compose down` stderr noise across optional overlays/profiles:** Passing `compose.prod.yml` and `--profile observability` unconditionally to `podman-compose down` printed benign `no such container` errors to stderr when only the local stack (or `--deps-only`) had been started. Probing `podman container exists` for optional containers plus filtering benign `rivendell-forge_*` missing-container lines made `./down.sh` spotless across all modes.
 - **Config invariants surface during native `make run-local`:** `identity/config/default.yaml` intentionally defaults `bootstrap.steward_email: ""` while validation rejects `BOOTSTRAP_STEWARD_PASSWORD` without an email; explicitly passing `BOOTSTRAP_STEWARD_EMAIL=elrond@rivendell.elf` in `make run-local` satisfied strict validation without weakening default config tests.
 - **Avoid hardcoded calendar dates in JWT expiry tests:** `commissions`'s `jwks_bounds_test.go` hardcoded `2026-12-27` with a 24h TTL, causing a time-bomb failure two days later when `golang-jwt` checked wall-clock `time.Now()`. Anchoring synthetic clocks on `time.Now().UTC().Truncate(time.Second)` preserves nanosecond boundary determinism without date rot.
+
+---
+
+## Slice 12 — Rewrite `rivendell-forge-materials` in Rust & Retire Swift (2026-12-31)
+
+### Quantitative Outcomes (`rivendell-forge-materials` Before → After)
+
+| Metric | Legacy Swift 6 | New Rust (`axum` + `tonic` + `sqlx`) |
+| --- | ---: | ---: |
+| Unit tests | 51 tests (`0.11s`) | **87 tests** (`0.11s`) |
+| Line coverage (`make coverage`) | `84.8%` | **92.2%** *(>= 85% gate)* |
+| Mutation score (`make mutants`) | — *(unavailable)* | **91.7%** (`253/276`, **0** timeouts) |
+| Live Postgres + NATS integration | `0.43s` | **0.33s** (`make test-integration`) |
+| Final OCI image | Swift runtime (~hundreds of MB) | **10.8 MB** (`distroless/static-debian12:nonroot`, static `musl`) |
+| Changes to sibling repos (`commissions`, `gateway`, `mf-inventory`, `web`) | — | **0** |
+
+### What Worked Really Well
+- **Strangler-style in-repo phased waves (`#24`–`#28`) kept `main` green on every PR:** Scaffolding the Rust crate, Protobuf/Tonic codegen, layered config, OTel, domain/app core, Postgres/NATS/background adapters, and Axum/Tonic entrypoints alongside the frozen Swift codebase meant the final cutover PR (`#28`) simply deleted Swift files, swapped `Containerfile`/`Makefile`, and flipped all Rust QA gates on in one clean step.
+- **Contract-first parity meant zero regressions across 4 downstream/upstream consumers:** Because `openapi/materials-v1.yaml`, `proto/forge/materials/v1/{service,events}.proto`, `infra/config/materials.yaml`, and the `materials` Postgres schema were authoritative contracts, Go `commissions` → Rust `materials` gRPC `:9093`, Rust `gateway` → Rust `materials` REST `:8083`, `mf-inventory`, and OpenBao `secrets_materials` worked on the first full-stack boot with zero edits to sibling repos.
+- **Idempotent `sqlx::migrate!` proved real-world zero-downtime schema compatibility:** Switching from `--prod` to default `--local` mode ran the new Rust binary against the existing Swift-created `postgres_data_local` volume; `CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS` migrations overlaid cleanly with zero errors and preserved all existing rows.
+- **Pure-Rust OTel `0.33` unified cross-language traces end-to-end:** Live Grafana Tempo inspection confirmed seamless 8-span waterfalls crossing Rust `gateway` → Go `commissions` → Go `otelgrpc` → Rust `tonic` `materials :9093` → Rust Outbox `PRODUCER` → NATS JetStream → Go `commissions` `CONSUMER` (`forge.materials.v1.released`), plus 3-span `ReservationSweeper` expiry traces, 17 low-cardinality span names with `0` `/healthz`/`/readyz` noise, and correlated Loki OTLP + local JSONL logs.
+
+### Pitfalls & Learnings
+- **Verify live cross-service gRPC + async TTL expiry in full-stack E2E, not only isolated integration tests:** Exercising `check-materials`, `approve → start → complete`, `approve → cancel`, and `3s` TTL expiry → `FORGE_MATERIALS` → `commissions` `materials_expired` → re-approve `:v2` against real containers proved wire compatibility for every enum, timestamp, error code, and NATS header between Go and Rust.
+- **Build-stage dummy `src/main.rs` + `src/lib.rs` caching in `Containerfile`:** Keeping a clean dependency-caching layer in the `musl` builder compiles incremental source edits fast while producing a **10.8 MB** static binary in `distroless/static-debian12:nonroot`, matching `smiths` and `gateway` and providing a clean blueprint for Slice 13 (`identity` in Rust).
